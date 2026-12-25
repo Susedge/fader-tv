@@ -6,8 +6,6 @@ import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
 
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -29,11 +27,11 @@ public class LineupTest {
 
     @Test public void bundledChannelsIncludePhilippineAndInternationalOptions() {
         assertEquals("kapamilya", lineup.current().id);
-        assertTrue(lineup.find("tv5").external());
-        assertTrue(lineup.find("gma").external());
-        assertFalse(lineup.find("filamtv").external());
+        assertTrue(lineup.find("tv5").embeddedOnly());
+        assertTrue(lineup.find("gma").embeddedOnly());
+        assertFalse(lineup.find("filamtv").embeddedOnly());
         assertTrue(lineup.find("dw").streams.size() > 1);
-        assertFalse(lineup.find("living-asia").external());
+        assertFalse(lineup.find("living-asia").embeddedOnly());
     }
 
     @Test public void restoresLastChannelAndWraps() {
@@ -50,9 +48,9 @@ public class LineupTest {
         assertTrue(channels.size() <= 99);
         assertTrue(lineup.find("abc-us").name.contains("News"));
         assertEquals("News", lineup.find("abc-us").group);
-        assertTrue(lineup.find("abc-us").external());
+        assertTrue(lineup.find("abc-us").embeddedOnly());
         assertEquals("https://www.youtube.com/@ABCNews/live", lineup.find("abc-us").youtube);
-        assertFalse(lineup.find("cartoon-network").external());
+        assertFalse(lineup.find("cartoon-network").embeddedOnly());
         assertFalse(lineup.find("cartoon-network").youtube.isEmpty());
         int visited = 0;
         for (int group = 1; group < Lineup.FAVORITES; group++) {
@@ -98,7 +96,7 @@ public class LineupTest {
         JSONObject item = new JSONArray(json).getJSONObject(0);
         item.put("youtube", "https://www.youtube.com/@cartoonnetworkasia/videos");
         JSONArray catalog = new JSONArray().put(item);
-        assertTrue(Channel.parse(catalog.toString()).get(0).external());
+        assertTrue(Channel.parse(catalog.toString()).get(0).embeddedOnly());
         for (String group : new String[]{"Favorites", "All", "Other", ""}) {
             item.put("group", group);
             reject(catalog.toString());
@@ -161,14 +159,100 @@ public class LineupTest {
         }
     }
 
-    @Test public void resolvesDailyYoutubeLinkAcrossBufferBoundary() throws IOException {
-        String original = "https://www.youtube.com/@gmanetwork/live";
-        String target = "https://www.youtube.com/watch?v=abcdefgh12_";
-        String page = " ".repeat(8192 * 102 - 12) + "<link rel=\"canonical\" href=\"" + target + "\">";
-        ByteArrayInputStream input = new ByteArrayInputStream(page.getBytes(StandardCharsets.UTF_8));
-        assertEquals(target, Sources.resolve(original, Sources.livePageHeader(input)));
-        assertEquals(original, Sources.resolve(original, "<html>no broadcast</html>"));
-        assertEquals(original, Sources.resolve(original,
-                "<link rel=\"canonical\" href=\"https://example.org/watch?v=abcdefgh12_\">"));
+    @Test public void youtubeTargetsArePlayerIdentifiersOnly() throws Exception {
+        for (Channel c : channels) {
+            if (c.youtube.isEmpty()) assertEquals("", c.embedTarget());
+            else assertTrue(c.id, c.embedTarget().matches(
+                    "[A-Za-z0-9_-]{11}|live_stream\\?channel=UC[A-Za-z0-9_-]{22}|videoseries\\?list=UU[A-Za-z0-9_-]{22}"));
+        }
+        assertEquals("UxQZ1yOqbQE", lineup.find("untv").embedTarget());
+        assertTrue(lineup.find("ptv").embedTarget().startsWith("videoseries?list=UU"));
+        assertTrue(lineup.find("gma").embedTarget().startsWith("live_stream?channel=UC"));
+        JSONObject item = new JSONArray(json).getJSONObject(0);
+        item.put("youtubeChannel", "UCinvalid&origin=https://other.site");
+        reject(new JSONArray().put(item).toString());
+    }
+
+    @Test public void screenAlwaysHasADirectStationEvenWhenTheLastWasExternal() throws Exception {
+        assertEquals(channels.size(), Sources.usable(json).size());
+        String embeddedOnly = new JSONArray().put(new JSONArray(json).getJSONObject(0)).toString();
+        assertThrows(IllegalArgumentException.class, () -> Sources.usable(embeddedOnly));
+        LiveDial dial = new LiveDial(lineup, "gma", c -> false);
+        assertEquals("cltv36", dial.station().id);
+        assertSame(dial.station(), lineup.current());
+        assertNotNull(new LiveDial(lineup, "", c -> true).station());
+        lineup.favorites.add("cartoon-network");
+        assertEquals(80, new LiveDial(lineup, "", c -> false).station().number);
+        assertEquals(51, new LiveDial(lineup, "dw", c -> false).station().number);
+    }
+
+    @Test public void browsingDoesNotRetuneAndBackRestoresPictureAndGroup() {
+        LiveDial dial = new LiveDial(lineup, "cltv36", c -> false);
+        lineup.changeGroup(1);
+        lineup.number(15);
+        dial.tune(lineup.current());
+        lineup.changeGroup(1);
+        lineup.move(2);
+        assertEquals(15, dial.station().number);
+        dial.restore();
+        assertEquals("Philippines", Lineup.GROUPS[lineup.group]);
+        assertSame(dial.station(), lineup.current());
+        assertThrows(IllegalArgumentException.class, () -> dial.tune(lineup.find("gma")));
+    }
+
+    @Test public void surfingWrapsWithoutStoppingOnReplaysOrFailedBroadcasts() {
+        LiveDial dial = new LiveDial(lineup, "cartoon-network", c -> c.number == 84);
+        assertEquals(81, dial.nextBroadcast(1, false).number);
+        assertEquals(82, dial.nextBroadcast(1, true).number);
+        assertEquals(83, dial.nextBroadcast(1, true).number);
+        assertEquals(85, dial.nextBroadcast(1, true).number);
+        dial.restore();
+        Channel initial = dial.station();
+        int broadcasts = 0;
+        for (Channel c : channels) if (c.broadcast() && c.number != 84) broadcasts++;
+        for (int i = 0; i < broadcasts; i++) {
+            Channel next = dial.nextBroadcast(1, true);
+            assertTrue(next.broadcast());
+            assertNotEquals(84, next.number);
+        }
+        assertSame(initial, lineup.current());
+        assertSame(initial, dial.station());
+    }
+
+    @Test public void embeddedBroadcastsCanTuneEachOtherAndBackKeepsTheLastDirectStation() {
+        LiveDial dial = new LiveDial(lineup, "cltv36", c -> false);
+        lineup.number(2);
+        assertEquals(5, dial.nextBroadcast(1, true).number);
+        assertEquals(7, dial.nextBroadcast(1, true).number);
+        assertEquals(5, dial.nextBroadcast(-1, true).number);
+        dial.restore();
+        assertEquals(36, lineup.current().number);
+    }
+
+    @Test public void lossOfSignalRecoversWithoutStealingTheGuideCursorOrLooping() {
+        LiveDial dial = new LiveDial(lineup,"dw", c -> false);
+        dial.playing();
+        dial.tune(lineup.find("inc-tv"));
+        lineup.number(7);
+        assertTrue(dial.recover(true));
+        assertEquals(7, lineup.current().number);
+        assertEquals("dw", dial.station().id);
+        assertTrue(dial.recover(false));
+        assertEquals("cltv36", dial.station().id);
+        assertFalse(dial.recover(false));
+    }
+
+    @Test public void removingTheOnlyLiveFavoriteDoesNotStrandTheRemote() {
+        LiveDial dial = new LiveDial(lineup,"cltv36", c -> false);
+        lineup.toggleFavorite();
+        lineup.favorites.add("ptv");
+        lineup.changeGroup(-1);
+        dial.tune(lineup.current());
+        assertNull(dial.nextBroadcast(1, false));
+        lineup.toggleFavorite();
+        dial.restore();
+        assertEquals(0, lineup.group);
+        assertEquals(36, lineup.current().number);
+        assertNotNull(dial.nextBroadcast(-1, false));
     }
 }

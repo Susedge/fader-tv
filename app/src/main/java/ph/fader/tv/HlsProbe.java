@@ -11,7 +11,7 @@ import ph.fader.tv.HlsHealth.Result;
 /** A hint, not a playback gate. Only inspect a small prefix of the catalog's top-level HLS URL. */
 final class HlsProbe {
     static final int MAX_BYTES = 4096;
-    static final String USER_AGENT = "FaderTV/1.1 (Android TV)";
+    static final String USER_AGENT = "FaderTV/1.2 (Android TV)";
 
     static Result check(String source) {
         HttpURLConnection connection = null;

@@ -14,7 +14,7 @@ import java.util.Set;
 
 /** A stable ID, not the display number, carries preferences across lineup changes. */
 final class Channel {
-    final String id, name, group, description, youtube, monogram;
+    final String id, name, group, description, youtube, youtubeChannel, monogram;
     final int number;
     final List<String> streams;
 
@@ -27,6 +27,10 @@ final class Channel {
         number = item.getInt("number");
         description = item.getString("description").trim();
         youtube = item.optString("youtube", "");
+        youtubeChannel = item.optString("youtubeChannel", "");
+        if (!youtubeChannel.isEmpty() && !youtubeChannel.matches("UC[A-Za-z0-9_-]{22}")) {
+            throw new IllegalArgumentException("Invalid channel identifier");
+        }
         if (!id.matches("[a-z0-9-]{1,40}") || name.isEmpty() || name.length() > 45
                 || number < 1 || number > 99 || description.isEmpty() || description.length() > 120
                 || name.contains("\n") || description.contains("\n")
@@ -94,6 +98,19 @@ final class Channel {
         return Collections.unmodifiableList(result);
     }
 
-    boolean external() { return streams.isEmpty(); }
+    boolean embeddedOnly() { return streams.isEmpty(); }
+    boolean broadcast() {
+        return !embeddedOnly() || youtube.endsWith("/live") || youtube.contains("/watch?v=");
+    }
+
+    // These are player identifiers, never arbitrary page URLs or media extraction endpoints.
+    String embedTarget() {
+        if (youtube.isEmpty()) return "";
+        if (youtube.contains("/watch?v=")) return youtube.substring(youtube.indexOf('=') + 1);
+        if (youtubeChannel.isEmpty()) return "";
+        if (youtube.endsWith("/live")) return "live_stream?channel=" + youtubeChannel;
+        return "videoseries?list=UU" + youtubeChannel.substring(2);
+    }
+
     String digits() { return number < 10 ? "0" + number : String.valueOf(number); }
 }

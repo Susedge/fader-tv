@@ -67,8 +67,12 @@ final class Lineup {
     }
 
     void changeGroup(int delta) {
+        setGroup((group + delta + GROUPS.length) % GROUPS.length);
+    }
+
+    void setGroup(int target) {
         Channel previous = current();
-        group = (group + delta + GROUPS.length) % GROUPS.length;
+        group = target;
         rebuild();
         index = Math.max(0, visible.indexOf(previous));
     }
