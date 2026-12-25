@@ -2,7 +2,6 @@ package ph.fader.tv;
 
 import android.app.Activity;
 import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
@@ -13,7 +12,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.SurfaceView;
 import android.view.View;
@@ -21,16 +19,13 @@ import android.view.ViewConfiguration;
 import android.widget.FrameLayout;
 
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import static ph.fader.tv.TvScreen.State;
 
 public final class MainActivity extends Activity implements LivePlayer.Listener {
-    private static final int EMBEDDED = 10;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private SharedPreferences prefs;
@@ -41,9 +36,7 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
     private LivePlayer player;
     private ConnectivityManager network;
     private float videoRatio = 16f / 9;
-    private boolean centerHeld, centerDown, exitArmed, launching;
-    private final Map<String, Long> blockedUntil = new HashMap<>();
-    private Channel embedded;
+    private boolean centerHeld, centerDown, exitArmed;
     private final Runnable startPlayback = this::startPlayback;
     private final Runnable endNotice = () -> { screen.notice = ""; exitArmed = false; screen.invalidate(); };
     private final Runnable endInfo = () -> { screen.showInfo = false; screen.invalidate(); };
@@ -64,7 +57,7 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         surface = new SurfaceView(this);
-        screen = new TvScreen(this, dial, this::unavailable);
+        screen = new TvScreen(this, dial, this::unavailable, surface);
         root.addView(surface, new FrameLayout.LayoutParams(1, 1));
         root.addView(screen, new FrameLayout.LayoutParams(-1, -1));
         screen.addOnLayoutChangeListener((v,l,t,r,b,oldL,oldT,oldR,oldB) -> fitPicture());
@@ -105,6 +98,7 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
         cancelHold();
         ui.removeCallbacksAndMessages(null);
         screen.numeric = screen.notice = "";
+        screen.clearGlass();
         exitArmed = false;
         player.release();
         player = null;
@@ -131,7 +125,7 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
     }
 
     private void networkChanged() {
-        if (player == null || launching) return;
+        if (player == null) return;
         boolean offline = !online();
         if (offline != screen.offline) {
             screen.offline = offline;
@@ -162,13 +156,13 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
         screen.state = screen.offline ? State.FAILED : State.LOADING;
         screen.showInfo = false;
         surface.setKeepScreenOn(!screen.offline);
-        if (!screen.offline && !launching) ui.postDelayed(startPlayback, delay);
+        if (!screen.offline) ui.postDelayed(startPlayback, delay);
         screen.describeSelection();
         screen.invalidate();
     }
 
     private void startPlayback() {
-        if (player != null && !launching && !screen.offline) player.play(dial.station().streams);
+        if (player != null && !screen.offline) player.play(dial.station().streams);
     }
 
     @Override public void onLoading(boolean retrying) {
@@ -203,7 +197,7 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
     }
 
     private void recoverStation() {
-        if (player == null || screen.offline || launching) return;
+        if (player == null || screen.offline) return;
         String old = dial.station().digits();
         if (dial.recover(screen.guide)) {
             tune(0);
@@ -260,10 +254,6 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
     }
 
     private void watch(Channel choice) {
-        if (choice.embeddedOnly()) {
-            openEmbedded(choice);
-            return;
-        }
         boolean changed = dial.station() != choice;
         dial.tune(choice);
         closeGuide();
@@ -272,76 +262,21 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
     }
 
     private boolean unavailable(Channel c) {
-        if (!c.embeddedOnly()) return player != null && player.recentlyUnavailable(c.streams);
-        Long until = blockedUntil.get(c.id);
-        return until != null && SystemClock.elapsedRealtime() < until;
+        return player != null && player.recentlyUnavailable(c.streams);
     }
 
-    private void surf(int direction, boolean fromEmbedded) {
+    private void surf(int direction) {
         ui.removeCallbacks(hideGuide);
         screen.guide = false;
-        Channel next = dial.nextBroadcast(direction, fromEmbedded);
+        Channel next = dial.nextBroadcast(direction);
         if (next == null) {
             closeGuide();
-            if (fromEmbedded || screen.state == State.FAILED) tune(0);
+            if (screen.state == State.FAILED) tune(0);
             else showInfo();
-        } else if (next.embeddedOnly()) {
-            openEmbedded(next);
-        } else {
-            dial.tune(next);
-            tune(175);
-        }
-    }
-
-    /** Only an explicit in-package activity can take over the picture. Never dispatch a URL. */
-    @SuppressWarnings("deprecation")
-    private void openEmbedded(Channel channel) {
-        if (launching) return;
-        if (screen.offline || channel.embedTarget().isEmpty()) {
-            if (!screen.guide) dial.restore();
-            notice(screen.offline ? "Check your Wi-Fi connection." : "This program is unavailable.");
             return;
         }
-        embedded = channel;
-        launching = true;
-        ui.removeCallbacks(hideGuide);
-        ui.removeCallbacks(startPlayback);
-        ui.removeCallbacks(recover);
-        if (player != null) player.stop();
-        startActivityForResult(new Intent(this, EmbeddedActivity.class)
-                .putExtra("station", "CH " + channel.digits() + "  •  " + channel.name)
-                .putExtra("embed", channel.embedTarget()), EMBEDDED);
-    }
-
-    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != EMBEDDED) return;
-        launching = false;
-        if (embedded != null && embedded.embeddedOnly()) {
-            if (resultCode == EmbeddedActivity.UNAVAILABLE) {
-                blockedUntil.put(embedded.id, SystemClock.elapsedRealtime() + 120_000L);
-            } else blockedUntil.remove(embedded.id);
-        }
-        embedded = null;
-        if (resultCode == EmbeddedActivity.UP || resultCode == EmbeddedActivity.DOWN) {
-            surf(resultCode == EmbeddedActivity.UP ? 1 : -1, true);
-            return;
-        }
-        if (resultCode >= EmbeddedActivity.NUMBER && resultCode < EmbeddedActivity.NUMBER + 100) {
-            if (lineup.number(resultCode - EmbeddedActivity.NUMBER)) {
-                watch(lineup.current());
-                return;
-            }
-            notice("Channel not in the guide");
-        }
-        if (resultCode == EmbeddedActivity.GUIDE) {
-            screen.guide = true;
-            browse();
-        } else {
-            closeGuide();
-            if (resultCode == EmbeddedActivity.UNAVAILABLE) notice("Program unavailable. Returning to live TV.");
-        }
-        if (player != null) tune(0);
+        dial.tune(next);
+        tune(175);
     }
 
     private void toggleFavorite() {
@@ -387,7 +322,7 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        if (player == null || launching) return super.dispatchKeyEvent(event);
+        if (player == null) return super.dispatchKeyEvent(event);
         int key = event.getKeyCode();
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         if (down && key != KeyEvent.KEYCODE_BACK && exitArmed) endNotice.run();
@@ -432,13 +367,13 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
             case KeyEvent.KEYCODE_CHANNEL_UP:
             case KeyEvent.KEYCODE_CHANNEL_DOWN:
                 cancelHold();
-                surf(key == KeyEvent.KEYCODE_CHANNEL_UP ? 1 : -1, false);
+                surf(key == KeyEvent.KEYCODE_CHANNEL_UP ? 1 : -1);
                 return true;
             case KeyEvent.KEYCODE_DPAD_UP:
             case KeyEvent.KEYCODE_DPAD_DOWN:
                 cancelHold();
                 boolean up = key == KeyEvent.KEYCODE_DPAD_UP;
-                if (!screen.guide) surf(up ? 1 : -1, false);
+                if (!screen.guide) surf(up ? 1 : -1);
                 else {
                     lineup.move(up ? -1 : 1);
                     browse();
@@ -452,18 +387,13 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
                     browse();
                 } else showGuide();
                 return true;
-            case KeyEvent.KEYCODE_MENU:
-                if (event.getRepeatCount() != 0) return true;
-                if (!screen.guide) showGuide();
-                else if (lineup.current() != null && !lineup.current().embedTarget().isEmpty()) {
-                    openEmbedded(lineup.current());
-                } else closeGuide();
-                return true;
             case KeyEvent.KEYCODE_INFO:
                 if (!screen.guide && screen.state == State.PLAYING) showInfo();
                 else showGuide();
                 return true;
+            case KeyEvent.KEYCODE_MENU:
             case KeyEvent.KEYCODE_GUIDE:
+                if (event.getRepeatCount() != 0) return true;
                 if (screen.guide) closeGuide();
                 else showGuide();
                 return true;

@@ -10,10 +10,18 @@ const ids = new Set();
 const numbers = new Set();
 const checks = [];
 
+const legacyHosts = new Set(['23.237.104.106:8080', '23.237.104.27:8080',
+  'edge02.cdn.omxx.net', '122.55.252.134:8443']);
+
+function allowed(url) {
+  if (/(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|googlevideo\.com)\.?$/i.test(url.hostname)) return false;
+  return url.protocol === 'https:' || (url.protocol === 'http:' && legacyHosts.has(url.host) && !url.search);
+}
+
 function hlsUrl(value, base) {
   const url = new URL(value, base);
-  assert(url.protocol === 'https:' && !url.username && !url.password && !url.hash &&
-    url.pathname.endsWith('.m3u8'), 'Expected an HTTPS HLS playlist');
+  assert(allowed(url) && !url.username && !url.password && !url.hash &&
+    url.pathname.endsWith('.m3u8'), 'Expected a direct TV playlist');
   return url;
 }
 
@@ -30,32 +38,24 @@ for (const c of channels) {
     assert(typeof text === 'string' && text.trim() && !text.includes('\n'), c.id + ': missing label');
   }
   assert(c.name.length <= 45 && c.description.length <= 120, c.id + ': label too long');
-  assert(Array.isArray(c.streams) && c.streams.length <= 5 && (c.streams.length || c.youtube),
+  assert.equal(Object.keys(c).length, 6, c.id + ': unexpected non-TV fields');
+  assert(Array.isArray(c.streams) && c.streams.length <= 5 && c.streams.length > 0 &&
+    new Set(c.streams).size === c.streams.length,
     c.id + ': invalid source count');
   for (const [index, source] of c.streams.entries()) {
     assert(source.length <= 2048, c.id + ': URL too long');
     const url = hlsUrl(source);
     checks.push([c.id + ' [' + (index + 1) + ']', () => manifest(url)]);
   }
-  if (c.youtube) {
-    assert(/^https:\/\/www\.youtube\.com\/(?:@[\w.-]+\/(?:live|streams|videos)|watch\?v=[\w-]{11})$/.test(c.youtube),
-      c.id + ': invalid YouTube link');
-    if (c.youtube.includes('/@')) {
-      assert(/^UC[\w-]{22}$/.test(c.youtubeChannel), c.id + ': missing YouTube channel ID');
-    }
-  }
 }
 
-const native = channels.filter(c => c.streams.length).length;
-assert(native > 0, 'Include at least one direct TV channel');
-console.log(channels.length + ' channels: ' + native + ' HLS, ' + (channels.length - native) + ' YouTube only.');
-console.log(channels.filter(c => c.streams.length > 1).length + ' with HLS mirrors, ' +
-  channels.filter(c => c.streams.length && c.youtube).length + ' with YouTube fallback.');
+console.log(channels.length + ' direct TV stations, ' + checks.length + ' HLS feeds.');
+console.log(channels.filter(c => c.streams.length > 1).length + ' stations with mirrors.');
 
 async function download(url, mime) {
-  const headers = {'User-Agent': 'FaderTV/1.2 (Android TV)'};
+  const headers = {'User-Agent': 'FaderTV/1.3 (Android TV)'};
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(12000) });
-  if (!response.ok || !response.url.startsWith('https://') ||
+  if (!response.ok || !allowed(new URL(response.url)) ||
       !mime.test(response.headers.get('content-type') ?? '')) {
     await response.body?.cancel();
     throw Error('Unexpected response: ' + response.status + ' ' + response.headers.get('content-type'));
@@ -77,18 +77,14 @@ if (process.argv.includes('--guide')) {
   const lines = [
     '# Fader TV channel numbers', '',
     '**OK** opens the guide. Use left/right to change groups, up/down to browse, and **OK** to watch.',
-    'All playback stays in Fader TV. Use **Back** to close the guide or leave an embedded program. Channel keys skip replay collections.'
+    'All stations play directly in Fader TV. Press **Back** to dismiss the guide. Hold **OK** for favorites.',
+    '', 'Broadcast schedules and regional availability vary. **41** is NBA TV, not a subscription to every game.'
   ];
   for (const group of new Set(channels.map(c => c.group))) {
-    lines.push('', '## ' + group, '', '| # | Station | Source | Alternative |', '|---:|---|---|---|');
+    lines.push('', '## ' + group, '', '| # | Station | Programming |', '|---:|---|---|');
     for (const c of channels.filter(c => c.group === group)) {
-      const yt = /\/(videos|streams)$/.test(c.youtube) ? 'YouTube uploads' : 'YouTube live';
-      const direct = c.streams.length > 0;
-      const backup = [];
-      if (c.streams.length > 1) backup.push('Automatic mirror');
-      if (direct && c.youtube) backup.push(yt);
       lines.push('| ' + String(c.number).padStart(2, '0') + ' | ' + c.name.replaceAll('|', '\\|')
-        + ' | ' + (direct ? 'Live TV' : yt) + ' | ' + (backup.join(', ') || '—') + ' |');
+        + ' | ' + c.description.replaceAll('|', '\\|') + ' |');
     }
   }
   await writeFile(new URL('../docs/channels.md', import.meta.url), lines.join('\n') + '\n');

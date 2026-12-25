@@ -14,11 +14,11 @@ import java.util.Set;
 
 /** A stable ID, not the display number, carries preferences across lineup changes. */
 final class Channel {
-    final String id, name, group, description, youtube, youtubeChannel, monogram;
+    final String id, name, group, description, monogram;
     final int number;
     final List<String> streams;
 
-    private Channel(JSONObject item) throws JSONException {
+    private Channel(JSONObject item, boolean allowLegacy) throws JSONException {
         id = item.getString("id");
         name = item.getString("name").trim();
         String category = item.getString("group");
@@ -26,11 +26,7 @@ final class Channel {
         group = "Explore".equals(category) ? "Documentaries" : category;
         number = item.getInt("number");
         description = item.getString("description").trim();
-        youtube = item.optString("youtube", "");
-        youtubeChannel = item.optString("youtubeChannel", "");
-        if (!youtubeChannel.isEmpty() && !youtubeChannel.matches("UC[A-Za-z0-9_-]{22}")) {
-            throw new IllegalArgumentException("Invalid channel identifier");
-        }
+        if (item.length() != 6) throw new IllegalArgumentException("Unexpected catalog fields");
         if (!id.matches("[a-z0-9-]{1,40}") || name.isEmpty() || name.length() > 45
                 || number < 1 || number > 99 || description.isEmpty() || description.length() > 120
                 || name.contains("\n") || description.contains("\n")
@@ -39,25 +35,17 @@ final class Channel {
         }
 
         JSONArray urls = item.getJSONArray("streams");
-        if (urls.length() > 5) throw new IllegalArgumentException("Too many sources");
+        if (urls.length() < 1 || urls.length() > 5) throw new IllegalArgumentException("Invalid source count");
         List<String> sources = new ArrayList<>();
         for (int i = 0; i < urls.length(); i++) {
             String value = urls.getString(i);
-            URI source = https(value);
-            if (!source.getPath().endsWith(".m3u8")) throw new IllegalArgumentException("Not HLS");
-            sources.add(value);
+            if (!allowedManifest(value) || sources.contains(value)) {
+                throw new IllegalArgumentException("Invalid or duplicate TV source: " + id);
+            }
+            if (allowLegacy || value.startsWith("https://")) sources.add(value);
         }
         streams = Collections.unmodifiableList(sources);
         monogram = initials(name);
-        if (!youtube.isEmpty()) {
-            URI target = https(youtube);
-            if (!"www.youtube.com".equals(target.getHost()) || target.getPort() != -1
-                    || !youtube.matches("https://www\\.youtube\\.com/(@[A-Za-z0-9._-]+/(live|streams|videos)|watch\\?v=[A-Za-z0-9_-]{11})")) {
-                throw new IllegalArgumentException("Bad YouTube link");
-            }
-        } else if (streams.isEmpty()) {
-            throw new IllegalArgumentException("Missing stream");
-        }
     }
 
     private static String initials(String title) {
@@ -73,43 +61,53 @@ final class Channel {
         return shortName.toString().toUpperCase(Locale.ROOT);
     }
 
-    private static URI https(String value) {
-        URI uri = URI.create(value);
-        if (!"https".equals(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null
-                || uri.getFragment() != null || value.length() > 2048) {
-            throw new IllegalArgumentException("Invalid source");
+    // HTTPS by default. Only known public, credential-free legacy feeds have an
+    // HTTP exception; Android also enforces the host boundary for HLS segments.
+    static boolean allowedManifest(String value) {
+        if (value.length() > 2048) return false;
+        final URI uri;
+        try {
+            uri = URI.create(value);
+        } catch (IllegalArgumentException invalid) {
+            return false;
         }
-        return uri;
+        if (uri.getHost() == null || uri.getUserInfo() != null || uri.getFragment() != null
+                || !uri.getPath().endsWith(".m3u8")) return false;
+        String host = uri.getHost().toLowerCase(Locale.ROOT);
+        if (host.matches("(^|.*\\.)(youtube\\.com|youtu\\.be|youtube-nocookie\\.com|googlevideo\\.com)\\.?")) {
+            return false;
+        }
+        if ("https".equals(uri.getScheme())) return true;
+        if (!"http".equals(uri.getScheme()) || uri.getQuery() != null) return false;
+        switch (uri.getRawAuthority()) {
+            case "23.237.104.106:8080":
+            case "23.237.104.27:8080":
+            case "edge02.cdn.omxx.net":
+            case "122.55.252.134:8443":
+                return true;
+            default: return false;
+        }
     }
 
     static List<Channel> parse(String json) throws JSONException {
+        return parse(json, true);
+    }
+
+    static List<Channel> parse(String json, boolean allowLegacy) throws JSONException {
         JSONArray array = new JSONArray(json);
         if (array.length() == 0 || array.length() > 99) throw new IllegalArgumentException("Bad lineup");
         Set<String> ids = new HashSet<>();
         Set<Integer> numbers = new HashSet<>();
         List<Channel> result = new ArrayList<>();
         for (int i = 0; i < array.length(); i++) {
-            Channel c = new Channel(array.getJSONObject(i));
+            Channel c = new Channel(array.getJSONObject(i), allowLegacy);
             if (!ids.add(c.id) || !numbers.add(c.number)) {
                 throw new IllegalArgumentException("Duplicate ID or number");
             }
-            result.add(c);
+            if (!c.streams.isEmpty()) result.add(c);
         }
+        if (result.isEmpty()) throw new IllegalArgumentException("No compatible TV stations");
         return Collections.unmodifiableList(result);
-    }
-
-    boolean embeddedOnly() { return streams.isEmpty(); }
-    boolean broadcast() {
-        return !embeddedOnly() || youtube.endsWith("/live") || youtube.contains("/watch?v=");
-    }
-
-    // These are player identifiers, never arbitrary page URLs or media extraction endpoints.
-    String embedTarget() {
-        if (youtube.isEmpty()) return "";
-        if (youtube.contains("/watch?v=")) return youtube.substring(youtube.indexOf('=') + 1);
-        if (youtubeChannel.isEmpty()) return "";
-        if (youtube.endsWith("/live")) return "live_stream?channel=" + youtubeChannel;
-        return "videoseries?list=UU" + youtubeChannel.substring(2);
     }
 
     String digits() { return number < 10 ? "0" + number : String.valueOf(number); }

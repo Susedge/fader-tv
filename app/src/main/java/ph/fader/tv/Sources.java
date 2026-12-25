@@ -2,6 +2,7 @@ package ph.fader.tv;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 
 import org.json.JSONException;
 
@@ -18,33 +19,22 @@ final class Sources {
     private static final int MAX_BYTES = 128 * 1024;
 
     static List<Channel> load(Context context, SharedPreferences prefs) {
-        String cached = prefs.getString("catalog", "");
+        // Discard any pre-1.3 catalog that contained web page links.
+        if (prefs.contains("catalog")) prefs.edit().remove("catalog").apply();
+        String cached = prefs.getString("tvCatalog", "");
         if (!cached.isEmpty() && !BuildConfig.CATALOG_URL.isEmpty()
                 && BuildConfig.CATALOG_URL.equals(prefs.getString("origin", ""))) {
             try {
-                return usable(cached);
+                return Channel.parse(cached, Build.VERSION.SDK_INT >= 24);
             } catch (JSONException | IllegalArgumentException ignored) {
-                prefs.edit().remove("catalog").apply();
+                prefs.edit().remove("tvCatalog").apply();
             }
         }
         try (InputStream in = context.getAssets().open("channels.json")) {
-            return usable(read(in));
+            return Channel.parse(read(in), Build.VERSION.SDK_INT >= 24);
         } catch (IOException | JSONException e) {
             throw new IllegalStateException("Invalid bundled channel catalog", e);
         }
-    }
-
-    static List<Channel> usable(String json) throws JSONException {
-        List<Channel> channels = Channel.parse(json);
-        boolean hasLive = false;
-        for (Channel channel : channels) {
-            if (!channel.embeddedOnly()) hasLive = true;
-            else if (channel.embedTarget().isEmpty()) {
-                throw new IllegalArgumentException("Missing in-app player ID");
-            }
-        }
-        if (!hasLive) throw new IllegalArgumentException("No live TV channels");
-        return channels;
     }
 
     static void update(SharedPreferences prefs) {
@@ -57,8 +47,8 @@ final class Sources {
             connection.setUseCaches(false);
             try (InputStream in = connection.getInputStream()) {
                 String json = read(in);
-                usable(json);
-                prefs.edit().putString("catalog", json).putString("origin", url).apply();
+                Channel.parse(json, Build.VERSION.SDK_INT >= 24);
+                prefs.edit().putString("tvCatalog", json).putString("origin", url).apply();
             } finally {
                 connection.disconnect();
             }

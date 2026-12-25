@@ -1,25 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
-    <uses-feature android:name="android.software.webview" android:required="false" />
-
+    <!-- API 23 keeps cleartext blocked and loads only HTTPS feeds. API 24+
+         can enforce the host-specific policy in network_security_config. -->
     <application
+        tools:targetApi="24"
         android:allowBackup="false"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:banner="@drawable/banner"
         android:icon="@drawable/icon"
         android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
-        <activity
-            android:name=".EmbeddedActivity"
-            android:exported="false"
-            android:hardwareAccelerated="true" />
         <!-- The infrequently redrawn guide needs no GPU shader pipeline. MediaCodec
              still decodes video to a separate, compositor-backed SurfaceView. -->
         <activity

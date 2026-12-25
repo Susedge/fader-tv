@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <!-- Only these public TV hosts serve legacy unencrypted playlists/segments. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">23.237.104.106</domain>
+        <domain includeSubdomains="false">23.237.104.27</domain>
+        <domain includeSubdomains="false">edge02.cdn.omxx.net</domain>
+        <domain includeSubdomains="false">122.55.252.134</domain>
+    </domain-config>
+</network-security-config>

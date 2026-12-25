@@ -10,67 +10,65 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.Assert.*;
 
 public class LineupTest {
-    private String json;
     private List<Channel> channels;
     private Lineup lineup;
 
     @Before public void setUp() throws Exception {
-        json = new String(Files.readAllBytes(Paths.get("src/main/assets/channels.json")), StandardCharsets.UTF_8);
+        String json = new String(Files.readAllBytes(Paths.get("src/main/assets/channels.json")), StandardCharsets.UTF_8);
         channels = Channel.parse(json);
-        lineup = new Lineup(channels, Collections.emptySet(), "deleted-station");
+        lineup = new Lineup(channels, Collections.emptySet(), "");
     }
 
-    @Test public void bundledChannelsIncludePhilippineAndInternationalOptions() {
-        assertEquals("kapamilya", lineup.current().id);
-        assertTrue(lineup.find("tv5").embeddedOnly());
-        assertTrue(lineup.find("gma").embeddedOnly());
-        assertFalse(lineup.find("filamtv").embeddedOnly());
-        assertTrue(lineup.find("dw").streams.size() > 1);
-        assertFalse(lineup.find("living-asia").embeddedOnly());
+    @Test public void bundledChannelsHaveNativeStreamsAndStableDialNumbers() {
+        assertTrue(lineup.number(41));
+        assertEquals("nba", lineup.current().id);
+        assertEquals("NBA TV", lineup.current().name);
+        assertTrue(lineup.number(80));
+        assertEquals("cartoon-network", lineup.current().id);
+        for (Channel station : channels) {
+            assertSame(station, lineup.find(station.id));
+            assertTrue(lineup.number(station.number));
+            assertSame(station, lineup.current());
+            assertFalse(station.id, station.streams.isEmpty());
+            for (String stream : station.streams) assertTrue(station.id, Channel.allowedManifest(stream));
+        }
     }
 
-    @Test public void restoresLastChannelAndWraps() {
-        Lineup restored = new Lineup(channels, Collections.singleton("gma"), "gma");
-        assertEquals(7, restored.current().number);
-        lineup.move(-1);
-        assertSame(channels.get(channels.size() - 1), lineup.current());
-        lineup.move(1);
-        assertSame(channels.get(0), lineup.current());
-    }
-
-    @Test public void everyBundledCategoryIsReachableAndWrapsBackToAll() {
-        assertTrue(channels.size() >= 50);
-        assertTrue(channels.size() <= 99);
-        assertTrue(lineup.find("abc-us").name.contains("News"));
-        assertEquals("News", lineup.find("abc-us").group);
-        assertTrue(lineup.find("abc-us").embeddedOnly());
-        assertEquals("https://www.youtube.com/@ABCNews/live", lineup.find("abc-us").youtube);
-        assertFalse(lineup.find("cartoon-network").embeddedOnly());
-        assertFalse(lineup.find("cartoon-network").youtube.isEmpty());
-        int visited = 0;
+    @Test public void everyCategoryIsReachableAndWrapsBackToAll() {
+        Set<Channel> visited = new HashSet<>();
         for (int group = 1; group < Lineup.FAVORITES; group++) {
             lineup.changeGroup(1);
             String category = Lineup.GROUPS[group];
             assertNotNull(category, lineup.current());
-            for (Channel c : lineup.visible) assertEquals(category, c.group);
-            visited += lineup.visible.size();
+            for (Channel station : lineup.visible) {
+                assertEquals(category, station.group);
+                assertTrue(visited.add(station));
+            }
         }
-        assertEquals(channels.size(), visited);
+        assertEquals(new HashSet<>(channels), visited);
         lineup.changeGroup(1);
         assertNull(lineup.current());
         lineup.page(1);
+        lineup.move(-1);
         assertEquals(0, lineup.index);
+        assertFalse(lineup.toggleFavorite());
         lineup.changeGroup(1);
         assertEquals(0, lineup.group);
         assertEquals(channels, lineup.visible);
     }
 
-    @Test public void pageKeysMoveByOneScreenAndStopAtEdges() {
+    @Test public void arrowsWrapButPagesStopAtEdges() {
+        lineup.move(-1);
+        assertSame(channels.get(channels.size() - 1), lineup.current());
+        lineup.move(1);
+        assertSame(channels.get(0), lineup.current());
         lineup.page(-1);
         assertEquals(0, lineup.index);
         lineup.page(1);
@@ -82,177 +80,206 @@ public class LineupTest {
         assertSame(channels.get(channels.size() - 1), lineup.current());
     }
 
-    @Test public void legacyCatalogAndFavoritesStillWorkAfterUpgrade() throws Exception {
-        JSONObject old = new JSONArray(json).getJSONObject(0);
-        old.put("id", "living-asia").put("group", "Explore").put("number", 70);
-        List<Channel> parsed = Channel.parse(new JSONArray().put(old).toString());
-        Lineup restored = new Lineup(parsed, Collections.singleton("living-asia"), "living-asia");
-        restored.changeGroup(-1);
-        assertEquals("Documentaries", restored.current().group);
-        assertEquals(70, restored.current().number);
+    @Test public void restoreUsesIdEvenIfTheOwnerRenumbersOrRenamesAGroup() throws Exception {
+        List<Channel> updated = catalog(item("other", 12, "News"), item("saved", 3, "Explore"));
+        Lineup guide = new Lineup(updated, Set.of("other"), "saved");
+        LiveDial dial = new LiveDial(guide, "saved", c -> false);
+        assertEquals("saved", dial.station().id);
+        assertEquals("03", dial.station().digits());
+        assertEquals("Documentaries", dial.station().group);
+        assertSame(dial.station(), guide.current());
     }
 
-    @Test public void onlySupportedGroupsAndOfficialYouTubePathsAreAccepted() throws Exception {
-        JSONObject item = new JSONArray(json).getJSONObject(0);
-        item.put("youtube", "https://www.youtube.com/@cartoonnetworkasia/videos");
-        JSONArray catalog = new JSONArray().put(item);
-        assertTrue(Channel.parse(catalog.toString()).get(0).embeddedOnly());
-        for (String group : new String[]{"Favorites", "All", "Other", ""}) {
-            item.put("group", group);
-            reject(catalog.toString());
-        }
-        item.put("group", "Cartoons").put("youtube", "https://www.youtube.com/@evil/videos?url=https://example.com");
-        reject(catalog.toString());
+    @Test public void removedLastStationFallsBackToAnAvailableFavoriteThenAnyHealthyStation() {
+        Set<String> oldFavorites = Set.of("retired", "cartoon-network");
+        Lineup guide = new Lineup(channels, oldFavorites, "retired");
+        LiveDial dial = new LiveDial(guide, "retired", c -> false);
+        assertEquals("cartoon-network", dial.station().id);
+        assertSame(dial.station(), guide.current());
+        guide.changeGroup(-1);
+        assertEquals(Collections.singletonList(dial.station()), guide.visible);
+        guide.changeGroup(1);
+        LiveDial fallback = new LiveDial(guide, "retired", c -> !c.id.equals("nba"));
+        assertEquals("nba", fallback.station().id);
+        assertSame(channels.get(0), new LiveDial(guide, "retired", c -> true).station());
     }
 
-    @Test public void favoriteRemovalKeepsSelectionInBounds() {
-        lineup.number(7);
-        assertTrue(lineup.toggleFavorite());
-        lineup.number(50);
-        lineup.toggleFavorite();
-        lineup.changeGroup(-1);
-        assertEquals("Favorites", Lineup.GROUPS[lineup.group]);
-        assertEquals(50, lineup.current().number);
-        assertFalse(lineup.toggleFavorite());
-        assertEquals(7, lineup.current().number);
-        lineup.toggleFavorite();
-        lineup.move(-1);
-        assertNull(lineup.current());
-        lineup.changeGroup(1);
-        assertNotNull(lineup.current());
+    @Test public void removingLastVisibleFavoriteRestoresTunedStationInAll() {
+        Lineup guide = new Lineup(channels, Set.of("retired", "nba", "cartoon-network"), "nba");
+        LiveDial dial = new LiveDial(guide, "nba", c -> false);
+        guide.changeGroup(-1);
+        assertEquals(Lineup.FAVORITES, guide.group);
+        assertTrue(guide.number(80));
+        assertFalse(guide.toggleFavorite());
+        assertEquals("nba", guide.current().id);
+        dial.tune(guide.current());
+        assertNull(dial.nextBroadcast(1));
+        assertFalse(guide.toggleFavorite());
+        assertNull(guide.current());
+        dial.restore();
+        assertEquals(0, guide.group);
+        assertSame(dial.station(), guide.current());
+        assertTrue(guide.toggleFavorite());
+        assertNotNull(dial.nextBroadcast(-1));
     }
 
     @Test public void numericTuneEscapesFilterOnlyWhenNeeded() {
-        lineup.changeGroup(1);
-        assertTrue(lineup.number(5));
-        assertEquals(1, lineup.group);
+        lineup.number(41);
+        lineup.setGroup(List.of(Lineup.GROUPS).indexOf("Sports"));
+        assertTrue(lineup.number(41));
+        assertEquals("Sports", Lineup.GROUPS[lineup.group]);
         assertFalse(lineup.number(0));
-        assertEquals(5, lineup.current().number);
-        assertTrue(lineup.number(51));
+        assertEquals("nba", lineup.current().id);
+        assertTrue(lineup.number(80));
         assertEquals(0, lineup.group);
-        assertEquals("dw", lineup.current().id);
-    }
-
-    @Test public void invalidRemoteLineupsAreRejected() throws Exception {
-        JSONArray list = new JSONArray(json);
-        JSONObject item = list.getJSONObject(0);
-        reject("[]");
-        reject("not JSON");
-        reject(new JSONArray().put(item).put(item).toString());
-        item.put("youtube", "https://www.youtube.com.example.org/@tv/live");
-        reject(list.toString());
-        item.remove("youtube");
-        reject(list.toString());
-        for (String url : new String[]{"http://host/stream.m3u8", "file:///sdcard/foo.m3u8",
-                "https://user:pass@host/stream.m3u8", "https://site/watch?v=1"}) {
-            item.put("streams", new JSONArray().put(url));
-            reject(list.toString());
-        }
-    }
-
-    private void reject(String candidate) {
-        try {
-            Channel.parse(candidate);
-            fail("Bad catalog accepted");
-        } catch (JSONException | IllegalArgumentException expected) {
-            // Keep last known good data.
-        }
-    }
-
-    @Test public void youtubeTargetsArePlayerIdentifiersOnly() throws Exception {
-        for (Channel c : channels) {
-            if (c.youtube.isEmpty()) assertEquals("", c.embedTarget());
-            else assertTrue(c.id, c.embedTarget().matches(
-                    "[A-Za-z0-9_-]{11}|live_stream\\?channel=UC[A-Za-z0-9_-]{22}|videoseries\\?list=UU[A-Za-z0-9_-]{22}"));
-        }
-        assertEquals("UxQZ1yOqbQE", lineup.find("untv").embedTarget());
-        assertTrue(lineup.find("ptv").embedTarget().startsWith("videoseries?list=UU"));
-        assertTrue(lineup.find("gma").embedTarget().startsWith("live_stream?channel=UC"));
-        JSONObject item = new JSONArray(json).getJSONObject(0);
-        item.put("youtubeChannel", "UCinvalid&origin=https://other.site");
-        reject(new JSONArray().put(item).toString());
-    }
-
-    @Test public void screenAlwaysHasADirectStationEvenWhenTheLastWasExternal() throws Exception {
-        assertEquals(channels.size(), Sources.usable(json).size());
-        String embeddedOnly = new JSONArray().put(new JSONArray(json).getJSONObject(0)).toString();
-        assertThrows(IllegalArgumentException.class, () -> Sources.usable(embeddedOnly));
-        LiveDial dial = new LiveDial(lineup, "gma", c -> false);
-        assertEquals("cltv36", dial.station().id);
-        assertSame(dial.station(), lineup.current());
-        assertNotNull(new LiveDial(lineup, "", c -> true).station());
-        lineup.favorites.add("cartoon-network");
-        assertEquals(80, new LiveDial(lineup, "", c -> false).station().number);
-        assertEquals(51, new LiveDial(lineup, "dw", c -> false).station().number);
+        assertEquals("cartoon-network", lineup.current().id);
     }
 
     @Test public void browsingDoesNotRetuneAndBackRestoresPictureAndGroup() {
-        LiveDial dial = new LiveDial(lineup, "cltv36", c -> false);
-        lineup.changeGroup(1);
-        lineup.number(15);
+        LiveDial dial = new LiveDial(lineup, "nba", c -> false);
+        lineup.setGroup(List.of(Lineup.GROUPS).indexOf("Sports"));
         dial.tune(lineup.current());
         lineup.changeGroup(1);
-        lineup.move(2);
-        assertEquals(15, dial.station().number);
+        lineup.move(1);
+        assertNotSame(dial.station(), lineup.current());
+        assertEquals("nba", dial.station().id);
         dial.restore();
-        assertEquals("Philippines", Lineup.GROUPS[lineup.group]);
+        assertEquals("Sports", Lineup.GROUPS[lineup.group]);
         assertSame(dial.station(), lineup.current());
-        assertThrows(IllegalArgumentException.class, () -> dial.tune(lineup.find("gma")));
     }
 
-    @Test public void surfingWrapsWithoutStoppingOnReplaysOrFailedBroadcasts() {
-        LiveDial dial = new LiveDial(lineup, "cartoon-network", c -> c.number == 84);
-        assertEquals(81, dial.nextBroadcast(1, false).number);
-        assertEquals(82, dial.nextBroadcast(1, true).number);
-        assertEquals(83, dial.nextBroadcast(1, true).number);
-        assertEquals(85, dial.nextBroadcast(1, true).number);
-        dial.restore();
-        Channel initial = dial.station();
-        int broadcasts = 0;
-        for (Channel c : channels) if (c.broadcast() && c.number != 84) broadcasts++;
-        for (int i = 0; i < broadcasts; i++) {
-            Channel next = dial.nextBroadcast(1, true);
-            assertTrue(next.broadcast());
-            assertNotEquals(84, next.number);
-        }
-        assertSame(initial, lineup.current());
-        assertSame(initial, dial.station());
+    @Test public void surfingSkipsOnlyAfterEveryMirrorFailsAndAllowsExplicitRetry() throws Exception {
+        JSONObject mirrored = item("second", 2, "News");
+        mirrored.getJSONArray("streams").put("https://backup.example/live.m3u8");
+        List<Channel> data = catalog(item("first", 1, "News"), mirrored, item("third", 3, "News"));
+        Lineup guide = new Lineup(data, Collections.emptySet(), "first");
+        HlsHealth health = new HlsHealth();
+        LiveDial dial = new LiveDial(guide, "first", c -> health.unavailable(c.streams, 100));
+        Channel second = guide.find("second");
+        health.record(second.streams.get(0), HlsHealth.Result.FAILED, 0);
+        assertSame(second, dial.nextBroadcast(1));
+        assertEquals("first", dial.station().id);
+        health.record(second.streams.get(1), HlsHealth.Result.FAILED, 0);
+        dial.tune(dial.nextBroadcast(1));
+        assertEquals("third", dial.station().id);
+        assertEquals("first", dial.nextBroadcast(1).id);
+        assertEquals("first", dial.nextBroadcast(-1).id);
+        assertTrue(guide.number(2));
+        dial.tune(guide.current());
+        assertSame(second, dial.station());
     }
 
-    @Test public void embeddedBroadcastsCanTuneEachOtherAndBackKeepsTheLastDirectStation() {
-        LiveDial dial = new LiveDial(lineup, "cltv36", c -> false);
-        lineup.number(2);
-        assertEquals(5, dial.nextBroadcast(1, true).number);
-        assertEquals(7, dial.nextBroadcast(1, true).number);
-        assertEquals(5, dial.nextBroadcast(-1, true).number);
-        dial.restore();
-        assertEquals(36, lineup.current().number);
+    @Test public void noHealthyNeighborKeepsTheCursorOnThePlayingStation() {
+        LiveDial dial = new LiveDial(lineup, "nba", c -> !c.id.equals("nba"));
+        assertNull(dial.nextBroadcast(-1));
+        assertSame(dial.station(), lineup.current());
     }
 
-    @Test public void lossOfSignalRecoversWithoutStealingTheGuideCursorOrLooping() {
-        LiveDial dial = new LiveDial(lineup,"dw", c -> false);
+    @Test public void lossOfSignalReturnsToLastGoodPictureWithoutStealingCursorOrLooping() throws Exception {
+        List<Channel> data = catalog(item("one", 1, "News"), item("two", 2, "News"),
+                item("three", 3, "Sports"), item("four", 4, "Sports"));
+        Lineup guide = new Lineup(data, Collections.emptySet(), "two");
+        LiveDial dial = new LiveDial(guide, "two", c -> false);
         dial.playing();
-        dial.tune(lineup.find("inc-tv"));
-        lineup.number(7);
+        dial.tune(guide.find("four"));
+        guide.number(3);
         assertTrue(dial.recover(true));
-        assertEquals(7, lineup.current().number);
-        assertEquals("dw", dial.station().id);
+        assertEquals("three", guide.current().id);
+        assertEquals("two", dial.station().id);
         assertTrue(dial.recover(false));
-        assertEquals("cltv36", dial.station().id);
+        assertEquals("one", dial.station().id);
+        assertSame(dial.station(), guide.current());
         assertFalse(dial.recover(false));
+        dial.resetFailures();
+        assertTrue(dial.recover(false));
     }
 
-    @Test public void removingTheOnlyLiveFavoriteDoesNotStrandTheRemote() {
-        LiveDial dial = new LiveDial(lineup,"cltv36", c -> false);
-        lineup.toggleFavorite();
-        lineup.favorites.add("ptv");
-        lineup.changeGroup(-1);
-        dial.tune(lineup.current());
-        assertNull(dial.nextBroadcast(1, false));
-        lineup.toggleFavorite();
-        dial.restore();
-        assertEquals(0, lineup.group);
-        assertEquals(36, lineup.current().number);
-        assertNotNull(dial.nextBroadcast(-1, false));
+    @Test public void onlyExactLegacyAuthoritiesMayUseCleartext() {
+        for (String authority : List.of("23.237.104.106:8080", "23.237.104.27:8080",
+                "edge02.cdn.omxx.net", "122.55.252.134:8443")) {
+            String url = "http://" + authority + "/live/index.m3u8";
+            assertTrue(url, Channel.allowedManifest(url));
+            assertFalse(Channel.allowedManifest(url + "?user=demo"));
+            assertFalse(Channel.allowedManifest("http://user:pass@" + authority + "/live.m3u8"));
+        }
+        for (String host : List.of("unknown.example", "edge02.cdn.omxx.net.evil.example",
+                "sub.edge02.cdn.omxx.net", "edge02.cdn.omxx.net:80", "23.237.104.106",
+                "23.237.104.27:8081", "122.55.252.134:443")) {
+            assertFalse(host, Channel.allowedManifest("http://" + host + "/index.m3u8"));
+        }
+        assertTrue(Channel.allowedManifest("https://cdn.example/live.m3u8?channel=123"));
+    }
+
+    @Test public void androidSixDoesNotShowUnplayableLegacyFeeds() throws Exception {
+        String oldFeed = "http://edge02.cdn.omxx.net/live/index.m3u8";
+        JSONObject onlyLegacy = item("legacy", 1, "Sports").put("streams", new JSONArray().put(oldFeed));
+        JSONObject mixed = item("mixed", 2, "News");
+        mixed.getJSONArray("streams").put(oldFeed);
+        String json = new JSONArray().put(onlyLegacy).put(mixed).toString();
+        List<Channel> filtered = Channel.parse(json, false);
+        assertEquals(1, filtered.size());
+        assertEquals("mixed", filtered.get(0).id);
+        assertEquals(1, filtered.get(0).streams.size());
+        assertEquals(2, Channel.parse(json, true).size());
+        assertThrows(IllegalArgumentException.class, () ->
+                Channel.parse(new JSONArray().put(onlyLegacy).toString(), false));
+    }
+
+    @Test public void catalogsRejectUnexpectedFieldsOrMissingNativeSources() throws Exception {
+        for (String field : List.of("youtube", "youtubeChannel", "embed", "web")) {
+            reject(item("test", 1, "News").put(field, "obsolete"));
+        }
+        JSONObject station = item("test", 1, "News");
+        station.remove("streams");
+        reject(station);
+        reject(station.put("streams", new JSONArray()));
+        JSONArray mirrors = new JSONArray();
+        for (int i = 0; i < 6; i++) mirrors.put("https://cdn.example/" + i + ".m3u8");
+        reject(station.put("streams", mirrors));
+        String url = "https://cdn.example/stream.m3u8";
+        reject(station.put("streams", new JSONArray().put(url).put(url)));
+    }
+
+    @Test public void credentialsAndNonManifestSourcesInvalidateTheWholeCatalog() throws Exception {
+        for (String url : List.of("http://cdn.example/stream.m3u8", "file:///sdcard/foo.m3u8",
+                "https://user:pass@cdn.example/stream.m3u8", "https://user@cdn.example/stream.m3u8",
+                "https://cdn.example/live.m3u8#fragment", "https://cdn.example/watch?v=1",
+                "https://cdn.example/movie.mp4", "not a URL")) {
+            JSONObject station = item("bad", 2, "Sports");
+            station.getJSONArray("streams").put(url);
+            reject(item("good", 1, "News"), station);
+        }
+    }
+
+    @Test public void malformedCatalogsAndAmbiguousDialEntriesAreRejected() throws Exception {
+        assertThrows(JSONException.class, () -> Channel.parse("not JSON"));
+        reject();
+        for (String group : List.of("Favorites", "All", "Other", "")) reject(item("test", 1, group));
+        for (String id : List.of("", "SPACE HERE", "a/b", "Uppercase")) reject(item(id, 1, "News"));
+        reject(item("first", 0, "News"));
+        reject(item("first", 100, "News"));
+        reject(item("first", 1, "News"), item("first", 2, "Sports"));
+        reject(item("first", 1, "News"), item("second", 1, "Sports"));
+    }
+
+    private static JSONObject item(String id, int number, String group) throws JSONException {
+        return new JSONObject().put("id", id).put("number", number).put("name", "Sample")
+                .put("description", "Example broadcast").put("group", group)
+                .put("streams", new JSONArray().put("https://cdn.example/" + number + ".m3u8"));
+    }
+
+    private static List<Channel> catalog(JSONObject... entries) throws JSONException {
+        JSONArray json = new JSONArray();
+        for (JSONObject entry : entries) json.put(entry);
+        return Channel.parse(json.toString());
+    }
+
+    private static void reject(JSONObject... entries) {
+        try {
+            catalog(entries);
+            fail("Bad catalog accepted");
+        } catch (JSONException | IllegalArgumentException expected) {
+            // Invalid catalogs must never replace the last usable lineup.
+        }
     }
 }

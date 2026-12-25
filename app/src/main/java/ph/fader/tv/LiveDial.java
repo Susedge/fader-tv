@@ -16,12 +16,11 @@ final class LiveDial {
     LiveDial(Lineup guide, String lastId, Health health) {
         this.guide = guide;
         this.health = health;
-        Channel last = guide.find(lastId);
-        if (nativeChannel(last)) lastPlaying = last;
+        lastPlaying = guide.find(lastId);
         Channel first = lastPlaying;
         if (first == null) {
             for (Channel c : guide.all) {
-                if (nativeChannel(c) && guide.favorites.contains(c.id)) {
+                if (guide.favorites.contains(c.id) && !health.unavailable(c)) {
                     first = c;
                     break;
                 }
@@ -29,20 +28,12 @@ final class LiveDial {
         }
         if (first == null) first = alternative();
         // Health hints are short-lived; a cold start must still work during an outage.
-        if (first == null) {
-            for (Channel c : guide.all) if (nativeChannel(c)) { first = c; break; }
-        }
-        tune(first);
-    }
-
-    private static boolean nativeChannel(Channel c) {
-        return c != null && !c.embeddedOnly();
+        tune(first != null ? first : guide.all.get(0));
     }
 
     Channel station() { return tuned; }
 
     void tune(Channel station) {
-        if (!nativeChannel(station)) throw new IllegalArgumentException("Not a live TV station");
         guide.select(station);
         tunedGroup = guide.group;
         tuned = station;
@@ -56,14 +47,14 @@ final class LiveDial {
         tunedGroup = guide.group;
     }
 
-    /** Leave the cursor at the next broadcast, keeping the last direct station as a safe return. */
-    Channel nextBroadcast(int step, boolean fromEmbedded) {
-        if (!fromEmbedded) restore();
+    /** Skip a recently failed station while surfing, but allow explicit retries in the guide. */
+    Channel nextBroadcast(int step) {
+        restore();
         int oldIndex = guide.index;
         for (int i = 1; i < guide.visible.size(); i++) {
             guide.move(step);
             Channel c = guide.current();
-            if (c.broadcast() && !health.unavailable(c)) return c;
+            if (!health.unavailable(c)) return c;
         }
         guide.index = oldIndex;
         return null;
@@ -75,7 +66,7 @@ final class LiveDial {
     }
 
     private boolean eligible(Channel c) {
-        return nativeChannel(c) && !attempted.contains(c.id) && !health.unavailable(c);
+        return c != null && !attempted.contains(c.id) && !health.unavailable(c);
     }
 
     private Channel alternative() {
