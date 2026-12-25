@@ -1,0 +1,15 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Fader TV: test and build",
+            "type": "shell",
+            "command": ".\\gradlew.bat",
+            "linux": { "command": "./gradlew" },
+            "osx": { "command": "./gradlew" },
+            "args": ["testDebugUnitTest", "lintDebug", "assembleDebug", "assembleRelease"],
+            "group": "build",
+            "problemMatcher": []
+        }
+    ]
+}

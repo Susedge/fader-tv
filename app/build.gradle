@@ -1,0 +1,71 @@
+plugins {
+    id 'com.android.application'
+}
+
+def signingDir = new File(System.getProperty('user.home'), '.android/fader-tv')
+def passwordFile = new File(signingDir, 'password.txt')
+def catalogUrl = providers.gradleProperty('catalogUrl').getOrElse('')
+if (catalogUrl && !(catalogUrl ==~ /https:\/\/[^\s"\\]+/)) {
+    throw new GradleException('catalogUrl must be an HTTPS URL')
+}
+
+android {
+    namespace 'ph.fader.tv'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'ph.fader.tv'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+        buildConfigField 'String', 'CATALOG_URL', '"' + catalogUrl + '"'
+    }
+
+    signingConfigs {
+        if (passwordFile.isFile()) {
+            personal {
+                storeFile new File(signingDir, 'release.p12')
+                storePassword passwordFile.text.trim()
+                keyAlias 'fader-tv'
+                keyPassword passwordFile.text.trim()
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (passwordFile.isFile()) signingConfig signingConfigs.personal
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildFeatures {
+        buildConfig true
+    }
+}
+
+dependencies {
+    compileOnly 'androidx.annotation:annotation:1.6.0'
+    implementation 'androidx.media3:media3-exoplayer:1.6.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.6.1'
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}
+
+tasks.register('personalApk', Copy) {
+    dependsOn 'assembleRelease'
+    from layout.buildDirectory.file('outputs/apk/release/app-release.apk')
+    into rootProject.layout.projectDirectory.dir('dist')
+    rename { 'Fader-TV.apk' }
+    doFirst {
+        if (!passwordFile.isFile()) throw new GradleException('Run tools/New-SigningKey.ps1 before creating a personal APK.')
+    }
+}

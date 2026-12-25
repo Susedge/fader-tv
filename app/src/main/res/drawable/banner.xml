@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp" android:height="90dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#091B23" android:pathData="M0,0H320V180H0Z" />
+    <path android:fillColor="#0F303A" android:pathData="M247,0H320V180H136Z"/>
+    <path android:fillColor="#12404A" android:pathData="M283,0H320V180H172Z"/>
+    <path android:fillColor="#60F2CF" android:pathData="M42,71Q42,66 47,66H101Q106,66 106,71V109Q106,114 101,114H47Q42,114 42,109Z"/>
+    <path android:fillColor="#09222B" android:pathData="M67,77L88,90L67,103Z M51,78H55V102H51Z M58,81H62V99H58Z"/>
+    <!-- Hand-lettered wordmark so the launcher banner stays sharp at TV density. -->
+    <path android:fillColor="#F5FCFF" android:pathData="M119,73H140V79H126V87H139V93H126V106H119Z M152,81Q140,81 140,94Q140,107 151,107Q156,107 158,103V106H164V82H158V85Q156,81 152,81 M152,87Q158,87 158,94Q158,101 152,101Q146,101 146,94Q146,87 152,87 M178,81Q167,81 167,94Q167,107 178,107Q183,107 185,103V106H191V71H185V85Q183,81 178,81 M179,87Q185,87 185,94Q185,101 179,101Q173,101 173,94Q173,87 179,87 M217,96H200Q201,102 207,101Q211,101 214,99L217,103Q213,107 206,107Q194,107 194,94Q194,81 206,81Q218,81 217,96 M200,91H211Q210,86 206,86Q201,86 200,91 M221,82H227V86Q230,80 237,81V88Q227,87 227,96V106H221Z" />
+    <path android:fillColor="#60F2CF" android:pathData="M241,79H260V84H253V102H248V84H241Z M261,79H267L272,95L277,79H283L275,102H269Z"/>
+</vector>

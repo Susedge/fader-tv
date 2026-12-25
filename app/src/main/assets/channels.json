@@ -1,0 +1,222 @@
+[
+  {
+    "id": "kapamilya",
+    "number": 2,
+    "name": "Kapamilya Online Live",
+    "group": "Philippines",
+    "description": "ABS-CBN shows, teleseryes and TV Patrol",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@abscbnentertainment/live"
+  },
+  {
+    "id": "ptv",
+    "number": 4,
+    "name": "PTV Philippines",
+    "group": "Philippines",
+    "description": "Government news, live public affairs and replays",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@ptvph/streams"
+  },
+  {
+    "id": "tv5",
+    "number": 5,
+    "name": "TV5 Kapatid",
+    "group": "Philippines",
+    "description": "News, entertainment and variety shows",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@TV5Philippines/live"
+  },
+  {
+    "id": "gma",
+    "number": 7,
+    "name": "GMA Kapuso Stream",
+    "group": "Philippines",
+    "description": "GMA programs, including 24 Oras, during broadcast hours",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@gmanetwork/live"
+  },
+  {
+    "id": "dzrh",
+    "number": 11,
+    "name": "DZRH News TV",
+    "group": "Philippines",
+    "description": "National headlines, weather and public affairs",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@DZRHTV/live"
+  },
+  {
+    "id": "gma-news",
+    "number": 12,
+    "name": "GMA News",
+    "group": "Philippines",
+    "description": "24 Oras, breaking coverage and regional news replays",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@gmanews/streams"
+  },
+  {
+    "id": "untv",
+    "number": 13,
+    "name": "UNTV",
+    "group": "Philippines",
+    "description": "News, rescue and public service",
+    "streams": [],
+    "youtube": "https://www.youtube.com/watch?v=UxQZ1yOqbQE"
+  },
+  {
+    "id": "inc-tv",
+    "number": 14,
+    "name": "INC TV",
+    "group": "Philippines",
+    "description": "Faith and community programs from Iglesia Ni Cristo",
+    "streams": [
+      "https://stream-243529.castr.net/6842a712b68c56f675d988f1/live_f5ac22b0566511f0805217b960326aaa/rewind-1800.m3u8"
+    ]
+  },
+  {
+    "id": "filamtv",
+    "number": 15,
+    "name": "FilAmTV",
+    "group": "Philippines",
+    "description": "Filipino community stories and entertainment from Las Vegas",
+    "streams": [
+      "https://cdn.vegasplus.us/vegas/ftv/playlist.m3u8"
+    ]
+  },
+  {
+    "id": "hope-ph",
+    "number": 16,
+    "name": "Hope Channel PH",
+    "group": "Philippines",
+    "description": "Family, health and faith programs from the Philippines",
+    "streams": [
+      "https://jstre.am/live/jsl:nX5eC7gQvZb.m3u8"
+    ]
+  },
+  {
+    "id": "net25",
+    "number": 25,
+    "name": "NET25",
+    "group": "Philippines",
+    "description": "Filipino news and family entertainment",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@net25tv/live"
+  },
+  {
+    "id": "cltv36",
+    "number": 36,
+    "name": "CLTV36",
+    "group": "Philippines",
+    "description": "Central Luzon news and shows during broadcast hours",
+    "streams": [
+      "https://live.cltv36.tv:5443/LiveApp/streams/cltvlive.m3u8"
+    ]
+  },
+  {
+    "id": "al-jazeera",
+    "number": 50,
+    "name": "Al Jazeera English",
+    "group": "News",
+    "description": "Global news, interviews and documentaries from Doha",
+    "streams": [
+      "https://live-hls-apps-aje-fa.getaj.net/AJE/index.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@aljazeeraenglish/live"
+  },
+  {
+    "id": "dw",
+    "number": 51,
+    "name": "DW News",
+    "group": "News",
+    "description": "International news and analysis from Germany",
+    "streams": [
+      "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/master.m3u8",
+      "https://amg01644-amg01644c1-amgplt0343.playout.now3.amagi.tv/ts-eu-w1-n2/playlist/amg01644-amg01644c1-amgplt0343/playlist.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@DWNews/live"
+  },
+  {
+    "id": "cna",
+    "number": 52,
+    "name": "CNA",
+    "group": "News",
+    "description": "News and current affairs from Singapore and across Asia",
+    "streams": [
+      "https://d2e1asnsl7br7b.cloudfront.net/7782e205e72f43aeb4a48ec97f66ebbe/index.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@channelnewsasia/live"
+  },
+  {
+    "id": "france24",
+    "number": 53,
+    "name": "France 24 English",
+    "group": "News",
+    "description": "World news and analysis from Paris",
+    "streams": [
+      "https://live.france24.com/hls/live/2037218-b/F24_EN_HI_HLS/master_5000.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@france24_en/live"
+  },
+  {
+    "id": "nhk-world",
+    "number": 54,
+    "name": "NHK World Japan",
+    "group": "News",
+    "description": "News, culture and daily life in Japan",
+    "streams": [
+      "https://cdn.pishow.tv/ott/live/455/master.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@NHKWORLDJAPAN/live"
+  },
+  {
+    "id": "bloomberg",
+    "number": 55,
+    "name": "Bloomberg TV Asia",
+    "group": "News",
+    "description": "Business and market news from Asia and around the world",
+    "streams": [
+      "https://www.bloomberg.com/media-manifest/streams/asia.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@markets/live"
+  },
+  {
+    "id": "living-asia",
+    "number": 70,
+    "name": "Living Asia",
+    "group": "Explore",
+    "description": "Travel, food and culture in the Philippines and across Asia",
+    "streams": [
+      "https://cdn.vegasplus.us/vegas/lac/playlist.m3u8"
+    ]
+  },
+  {
+    "id": "wildearth",
+    "number": 71,
+    "name": "WildEarth",
+    "group": "Explore",
+    "description": "Wildlife and safari experiences from Africa",
+    "streams": [
+      "https://dqga3jatxofgx.cloudfront.net/WildEarth.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@WildEarth/live"
+  },
+  {
+    "id": "cgtn-doc",
+    "number": 72,
+    "name": "CGTN Documentary",
+    "group": "Explore",
+    "description": "Documentaries on nature, science and society",
+    "streams": [
+      "https://amg00405-rakutentv-cgtndocumentary-rakuten-0ql8j.amagi.tv/master.m3u8"
+    ]
+  },
+  {
+    "id": "red-bull",
+    "number": 73,
+    "name": "Red Bull TV",
+    "group": "Explore",
+    "description": "Action sports, outdoor adventures and competitions",
+    "streams": [
+      "https://3ea22335.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmFrdXRlblRWLWdiX1JlZEJ1bGxUVl9ITFM/playlist.m3u8"
+    ]
+  }
+]
