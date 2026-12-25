@@ -11,9 +11,13 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** A stable ID, not the display number, carries preferences across lineup changes. */
 final class Channel {
+    private static final Pattern SESSION_FIELDS = Pattern.compile(
+            "(?:^|[&;])(?:authinfo|userid|usersessionid|sessionid|stbid|deviceid|access_token|authorization|password|token|signature|policy|key-pair-id)=",
+            Pattern.CASE_INSENSITIVE);
     final String id, name, group, description, monogram;
     final int number;
     final List<String> streams;
@@ -61,8 +65,14 @@ final class Channel {
         return shortName.toString().toUpperCase(Locale.ROOT);
     }
 
-    // HTTPS by default. Only known public, credential-free legacy feeds have an
-    // HTTP exception; Android also enforces the host boundary for HLS segments.
+    // Select the decoder from the path, never from a query value or the first mirror.
+    static boolean isDash(String value) {
+        String path = URI.create(value).getPath();
+        return path != null && path.toLowerCase(Locale.ROOT).endsWith(".mpd");
+    }
+
+    // Keep the original host exceptions for legacy HLS only. A reusable catalog
+    // shouldn't contain anyone's account, device or expiring session information.
     static boolean allowedManifest(String value) {
         if (value.length() > 2048) return false;
         final URI uri;
@@ -71,14 +81,16 @@ final class Channel {
         } catch (IllegalArgumentException invalid) {
             return false;
         }
-        if (uri.getHost() == null || uri.getUserInfo() != null || uri.getFragment() != null
-                || !uri.getPath().endsWith(".m3u8")) return false;
+        if (uri.getHost() == null || uri.getUserInfo() != null || uri.getFragment() != null) return false;
+        if (uri.getQuery() != null && SESSION_FIELDS.matcher(uri.getQuery()).find()) return false;
+        String path = uri.getPath().toLowerCase(Locale.ROOT);
+        if (!path.endsWith(".m3u8") && !path.endsWith(".mpd")) return false;
         String host = uri.getHost().toLowerCase(Locale.ROOT);
         if (host.matches("(^|.*\\.)(youtube\\.com|youtu\\.be|youtube-nocookie\\.com|googlevideo\\.com)\\.?")) {
             return false;
         }
         if ("https".equals(uri.getScheme())) return true;
-        if (!"http".equals(uri.getScheme()) || uri.getQuery() != null) return false;
+        if (!"http".equals(uri.getScheme()) || uri.getQuery() != null || !path.endsWith(".m3u8")) return false;
         switch (uri.getRawAuthority()) {
             case "23.237.104.106:8080":
             case "23.237.104.27:8080":

@@ -39,12 +39,15 @@ Broadcast schedules and regional availability vary. **41** is NBA TV, not a subs
 | 57 | ABC News Australia | Australian news, interviews and Asia-Pacific coverage |
 | 58 | Reuters TV | Breaking stories and reports from Reuters correspondents |
 | 59 | NBC News NOW | US and international news from NBC |
+| 69 | BBC News | International news and interviews from the BBC, Africa feed |
 
 ## Movies
 
 | # | Station | Programming |
 |---:|---|---|
 | 60 | MovieSphere | Feature films from the Lionsgate library |
+| 61 | HBO Asia | Feature films and original series on the Asian channel |
+| 62 | Cinemax Asia | Movies on the Asian Cinemax feed |
 | 63 | GREAT! movies | English-language dramas, thrillers and romance |
 | 64 | ARTFLIX Movie Classics | Classic films from the golden age of cinema |
 | 65 | Grjngo Western Movies | Classic Westerns, frontier adventures and cowboy films |

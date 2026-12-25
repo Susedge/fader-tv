@@ -10,7 +10,7 @@ A small, remote-first Android TV app for a Philippine household. The same APK ru
 2. On the TV, open the APK from a trusted file manager. If prompted, allow **Install unknown apps** for that file manager, install Fader TV, then turn that permission back off. Menu labels vary by device.
 3. Open **Fader TV** under Apps. Move it to the front of the apps row so it is easy to find. The app plays TV streams directly. No browser or companion player is needed.
 
-**Upgrading from 1.0–1.3.0?** Choose Update without uninstalling. This build uses the same package and signing key. Favorites for stations still in the catalog carry over. If the last station is gone, Fader tunes an available favorite or a default station. With an already authorized Android debugging connection, an alternative is `adb install -r dist/Fader-TV.apk`. A debug build and a personal release have different signatures.
+**Upgrading from an earlier signed release?** Choose Update without uninstalling. This build uses the same package and signing key. Favorites for stations still in the catalog carry over. If the last station is gone, Fader tunes an available favorite or a default station. With an already authorized Android debugging connection, an alternative is `adb install -r dist/Fader-TV.apk`. A debug build and a personal release have different signatures.
 
 ## Watching TV
 
@@ -40,7 +40,9 @@ New Philippine broadcasts include **23** Abante News TV and **24** Bilyonaryo Ne
 
 In Sports, look for **40** Premier Sports PH, **48** Premier Sports 2 PH and **49** TAP Sports PH. MUX Juan and MUX Sports are community channels, not simulcasts of GMA or TV5. An opening ad can play before a station's regular programming.
 
-The 73-station lineup uses direct HLS playlists only. There is no embedded web player, link launcher, or replay library. This also means that GMA, TV5, Kapamilya Online Live and other web-only listings from 1.2 aren't available in this build. The Filipino Channel is a separate international station, not a simulcast of Kapamilya. The [older web-player release](https://github.com/Susedge/fader-tv/releases/tag/v1.2.0) remains available.
+The 76-station lineup uses direct HLS and MPEG-DASH streams. Try **61** HBO Asia, **62** Cinemax Asia or **69** BBC News (Africa feed) for DASH. The player prefers Filipino, Tagalog and then English audio when a DASH station offers multiple languages. Availability and language tracks can change.
+
+Only public, unprotected DASH feeds are supported. Format support does not provide a provider login or a playback license. The GMA and TV5 entries in the IPHTV playlist contain account and session fields, so those links are not bundled. There is no embedded web player, link launcher, or replay library. The Filipino Channel is a separate international station, not a simulcast of Kapamilya. The [older web-player release](https://github.com/Susedge/fader-tv/releases/tag/v1.2.0) remains available.
 
 - Fader plays one station at a time. A check of the selected playlist reads up to 4 KiB and waits at most 750 ms. It never scans the whole lineup in the background. Mirrors are tried automatically. Recent failures appear with an exclamation mark; selecting one with **OK** retries it.
 - Direct streams connect to their respective providers and can carry ads, blackouts, language differences and regional schedules. The catalog includes third-party links from [IPTV-org](https://github.com/iptv-org/iptv); listings and availability do not establish broadcast rights. Fader does not host, record or redistribute video.
@@ -48,7 +50,7 @@ The 73-station lineup uses direct HLS playlists only. There is no embedded web p
 
 ## Build
 
-Use JDK 17 and Android SDK platform 35. Set `ANDROID_HOME` or configure the SDK through Android Studio. The Gradle wrapper is included. The app uses native Java views, one hardware-backed video surface and Media3 HLS. No browser or third-party codec bundle is included.
+Use JDK 17 and Android SDK platform 35. Set `ANDROID_HOME` or configure the SDK through Android Studio. The Gradle wrapper is included. The app uses native Java views, one hardware-backed video surface and Media3 HLS and DASH. No browser or third-party codec bundle is included.
 
 ```powershell
 .\gradlew.bat testDebugUnitTest lintDebug assembleDebug
@@ -62,7 +64,7 @@ Back up the private signing directory `~/.android/fader-tv/` securely. Keep both
 
 ## Maintain the channel list
 
-Edit [channels.json](app/src/main/assets/channels.json) and rebuild. Preserve IDs to keep favorites. Use unique channel numbers 1–99, a group of `Philippines`, `News`, `Movies`, `Sports`, `Entertainment`, `Cartoons` or `Documentaries`, and one to five direct HLS manifest URLs. Use HTTPS for new stations. Keep just the six catalog fields: `id`, `number`, `name`, `group`, `description`, and `streams`. Legacy `Explore` entries are displayed under Documentaries. The app does not upload favorites or viewing history.
+Edit [channels.json](app/src/main/assets/channels.json) and rebuild. Preserve IDs to keep favorites. Use unique channel numbers 1–99, a group of `Philippines`, `News`, `Movies`, `Sports`, `Entertainment`, `Cartoons` or `Documentaries`, and one to five direct HLS (`.m3u8`) or live DASH (`.mpd`) manifest URLs. Mirrors may mix both formats. Use HTTPS for new stations. Do not put logins, tokens, or device-specific session values into a catalog. Keep just the six catalog fields: `id`, `number`, `name`, `group`, `description`, and `streams`. Legacy `Explore` entries are displayed under Documentaries. The app does not upload favorites or viewing history.
 
 Optional checks with Node 18+:
 
@@ -72,6 +74,6 @@ node tools/check-channels.mjs --live
 node tools/check-channels.mjs --guide   # regenerate the numbered guide
 ```
 
-The second check inspects public playlist text, not video. On a TV or Android TV emulator, check automatic full-screen startup, guide cancellation, switching 36 → 41 → 80, one-press Back from the guide, and retaining favorites after an update.
+The second check inspects public playlist text, not video. On a TV or Android TV emulator, check automatic full-screen startup, guide cancellation, switching 41 → 61 → 69 → 80, one-press Back from the guide, and retaining favorites after an update.
 
 For automatic list updates, host a copy of the same JSON at an HTTPS address you control. Build with `./gradlew :app:personalApk -PcatalogUrl=https://your-host.example/channels.json`. The app checks it in the background at startup. A valid update takes effect on the next fresh launch. A failed update leaves the last good catalog intact. The included build works without a remote catalog.

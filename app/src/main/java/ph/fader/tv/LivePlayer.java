@@ -16,7 +16,9 @@ import androidx.media3.common.VideoSize;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.dash.DashMediaSource;
 import androidx.media3.exoplayer.hls.HlsMediaSource;
+import androidx.media3.exoplayer.source.MediaSource;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -25,9 +27,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-import ph.fader.tv.HlsHealth.Result;
+import ph.fader.tv.StreamHealth.Result;
 
-/** One foreground HLS channel. Calls and callbacks are on the main thread. */
+/** One foreground HLS or DASH channel. Calls and callbacks are on the main thread. */
 @SuppressLint("UnsafeOptInUsageError")
 final class LivePlayer {
     interface Listener {
@@ -40,17 +42,18 @@ final class LivePlayer {
     private static final int STALL_MS = 14_000;
     private static final int STABLE_MS = 30_000;
     private static final int PROBE_BUDGET_MS = 750;
-    private static final HlsHealth HEALTH = new HlsHealth();
+    private static final StreamHealth HEALTH = new StreamHealth();
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Context context;
     private final SurfaceView surface;
     private final Listener listener;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final HlsMediaSource.Factory hls = new HlsMediaSource.Factory(
-            new DefaultHttpDataSource.Factory()
-                    .setConnectTimeoutMs(5000)
-                    .setReadTimeoutMs(7000)
-                    .setUserAgent(HlsProbe.USER_AGENT));
+    private final DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+            .setConnectTimeoutMs(5000)
+            .setReadTimeoutMs(7000)
+            .setUserAgent(ManifestProbe.USER_AGENT);
+    private final HlsMediaSource.Factory hls = new HlsMediaSource.Factory(http);
+    private DashMediaSource.Factory dash;
 
     private List<String> sources = Collections.emptyList();
     private Future<?> probe;
@@ -91,7 +94,7 @@ final class LivePlayer {
         int token = generation;
         handler.postDelayed(() -> checked(token, preferred, Result.UNKNOWN), PROBE_BUDGET_MS);
         probe = worker.submit(() -> {
-            Result result = HlsProbe.check(preferred);
+            Result result = ManifestProbe.check(preferred);
             if (!Thread.currentThread().isInterrupted()) {
                 handler.post(() -> checked(token, preferred, result));
             }
@@ -120,19 +123,29 @@ final class LivePlayer {
     }
 
     private void startAttempt() {
-        // HLS only, no player UI, no back buffer. Bound prefetch on low-memory TV boxes.
+        // Resolve each URL separately; a station can mix HLS and DASH mirrors.
+        String source = sources.get(attempts.index());
+        boolean isDash = Channel.isDash(source);
+        if (isDash && dash == null) dash = new DashMediaSource.Factory(http);
+        MediaSource.Factory factory = isDash ? dash : hls;
+        // No player UI or back buffer. Bound prefetch on low-memory TV boxes.
         DefaultLoadControl buffers = new DefaultLoadControl.Builder()
                 .setBufferDurationsMs(4000, 12_000, 750, 1500)
                 .setTargetBufferBytes(16 * 1024 * 1024)
                 .build();
-        ExoPlayer active = new ExoPlayer.Builder(context, hls)
+        ExoPlayer active = new ExoPlayer.Builder(context, factory)
                 .setLoadControl(buffers)
                 .setAudioAttributes(AudioAttributes.DEFAULT, true)
                 .build();
         player = active;
+        if (isDash) {
+            // Some regional multiplexes put a local dub ahead of the original audio.
+            active.setTrackSelectionParameters(active.getTrackSelectionParameters().buildUpon()
+                    .setPreferredAudioLanguages("fil", "tl", "en")
+                    .build());
+        }
         // On Abante the opening spot and program may disagree about frame size.
         // Stick to a single rendition on this feed to avoid stale borders on TV decoders.
-        String source = sources.get(attempts.index());
         if (source.startsWith("https://amg19223-amg19223c12-amgplt0352.playout.now3.amagi.tv/")) {
             active.setTrackSelectionParameters(active.getTrackSelectionParameters().buildUpon()
                     .setMaxVideoSize(1280, 720)
@@ -143,7 +156,7 @@ final class LivePlayer {
         active.setVideoSurfaceView(surface);
         active.setMediaItem(new MediaItem.Builder()
                 .setUri(source)
-                .setMimeType(MimeTypes.APPLICATION_M3U8)
+                .setMimeType(isDash ? MimeTypes.APPLICATION_MPD : MimeTypes.APPLICATION_M3U8)
                 .build());
         handler.postDelayed(this::failOver, STALL_MS);
         active.prepare();

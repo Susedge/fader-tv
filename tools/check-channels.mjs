@@ -18,10 +18,18 @@ function allowed(url) {
   return url.protocol === 'https:' || (url.protocol === 'http:' && legacyHosts.has(url.host) && !url.search);
 }
 
-function hlsUrl(value, base) {
+function manifestUrl(value, base) {
   const url = new URL(value, base);
+  const path = url.pathname.toLowerCase();
+  const dash = path.endsWith('.mpd') && url.protocol === 'https:';
   assert(allowed(url) && !url.username && !url.password && !url.hash &&
-    url.pathname.endsWith('.m3u8'), 'Expected a direct TV playlist');
+    (path.endsWith('.m3u8') || dash), 'Expected an HLS or HTTPS DASH manifest');
+  // Bundled links must be reusable without an account. A server-generated
+  // child rendition is not copied into the catalog.
+  if (!base) {
+    const session = /(?:^|[&;])(?:authinfo|userid|usersessionid|sessionid|stbid|deviceid|access_token|authorization|password|token|signature|policy|key-pair-id)=/i;
+    assert(!session.test(decodeURIComponent(url.search.slice(1))), 'No session credentials in the catalog');
+  }
   return url;
 }
 
@@ -44,16 +52,18 @@ for (const c of channels) {
     c.id + ': invalid source count');
   for (const [index, source] of c.streams.entries()) {
     assert(source.length <= 2048, c.id + ': URL too long');
-    const url = hlsUrl(source);
+    const url = manifestUrl(source);
     checks.push([c.id + ' [' + (index + 1) + ']', () => manifest(url)]);
   }
 }
 
-console.log(channels.length + ' direct TV stations, ' + checks.length + ' HLS feeds.');
+const dashCount = channels.flatMap(c => c.streams).filter(s => /\.mpd$/i.test(new URL(s).pathname)).length;
+console.log(channels.length + ' direct TV stations, ' + (checks.length - dashCount) +
+  ' HLS and ' + dashCount + ' DASH feeds.');
 console.log(channels.filter(c => c.streams.length > 1).length + ' stations with mirrors.');
 
 async function download(url, mime) {
-  const headers = {'User-Agent': 'FaderTV/1.3 (Android TV)'};
+  const headers = {'User-Agent': 'FaderTV/1.4 (Android TV)'};
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(12000) });
   if (!response.ok || !allowed(new URL(response.url)) ||
       !mime.test(response.headers.get('content-type') ?? '')) {
@@ -64,10 +74,18 @@ async function download(url, mime) {
 }
 
 async function manifest(url, master = true) {
+  if (/\.mpd$/i.test(url.pathname)) {
+    const { text } = await download(url, /dash\+xml|application\/xml|text\/(?:xml|plain)|octet-stream/i);
+    assert(!/<!DOCTYPE|<!ENTITY|<(?:\w+:)?ContentProtection\b/i.test(text), 'Not a clear DASH feed');
+    assert(/<(?:\w+:)?MPD\b[^>]*\btype\s*=\s*["']dynamic["']/i.test(text) &&
+      /<(?:\w+:)?Period\b/i.test(text) && /<(?:\w+:)?Representation\b/i.test(text) &&
+      /(?:mimeType|contentType)\s*=\s*["']video(?:\/|["'])/i.test(text), 'Not a live DASH video manifest');
+    return 'DASH live manifest';
+  }
   const { text, location } = await download(url, /mpegurl|text\/plain|application\/octet-stream/i);
   assert(text.trimStart().startsWith('#EXTM3U'), 'Not an HLS manifest');
   const variant = text.match(/^#EXT-X-STREAM-INF:[^\r\n]+\r?\n([^\r\n]+)/m);
-  if (variant && master) return manifest(hlsUrl(variant[1].trim(), location), false);
+  if (variant && master) return manifest(manifestUrl(variant[1].trim(), location), false);
   assert(!text.includes('#EXT-X-ENDLIST') && text.includes('#EXTINF:'), 'Not an active media playlist');
   assert(!/^#EXT-X-KEY:.*METHOD=(?!NONE)/m.test(text), 'Unexpected key requirement');
   return 'HLS sequence ' + (text.match(/^#EXT-X-MEDIA-SEQUENCE:(\d+)/m)?.[1] ?? 'unknown');

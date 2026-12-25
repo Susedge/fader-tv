@@ -276,6 +276,9 @@ final class TvScreen extends View {
             case "cltv36": label="36"; color=0xff217145; break;
             case "cctn47": label="47"; color=0xff83612b; break;
             case "al-jazeera": label="AJ"; color=0xff97620a; break;
+            case "bbc-news": label="BBC"; color=0xffb51c31; break;
+            case "hbo-asia": label="HBO"; color=0xff171925; break;
+            case "cinemax-asia": label="MAX"; color=0xff8a4904; break;
             case "dw": label="DW"; color=0xff1260af; break;
             case "cna": label="cna"; color=0xffc41e27; break;
             case "france24": label="24"; color=0xff03799c; break;

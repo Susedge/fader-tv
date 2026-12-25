@@ -169,13 +169,13 @@ public class LineupTest {
         mirrored.getJSONArray("streams").put("https://backup.example/live.m3u8");
         List<Channel> data = catalog(item("first", 1, "News"), mirrored, item("third", 3, "News"));
         Lineup guide = new Lineup(data, Collections.emptySet(), "first");
-        HlsHealth health = new HlsHealth();
+        StreamHealth health = new StreamHealth();
         LiveDial dial = new LiveDial(guide, "first", c -> health.unavailable(c.streams, 100));
         Channel second = guide.find("second");
-        health.record(second.streams.get(0), HlsHealth.Result.FAILED, 0);
+        health.record(second.streams.get(0), StreamHealth.Result.FAILED, 0);
         assertSame(second, dial.nextBroadcast(1));
         assertEquals("first", dial.station().id);
-        health.record(second.streams.get(1), HlsHealth.Result.FAILED, 0);
+        health.record(second.streams.get(1), StreamHealth.Result.FAILED, 0);
         dial.tune(dial.nextBroadcast(1));
         assertEquals("third", dial.station().id);
         assertEquals("first", dial.nextBroadcast(1).id);
@@ -224,6 +224,45 @@ public class LineupTest {
             assertFalse(host, Channel.allowedManifest("http://" + host + "/index.m3u8"));
         }
         assertTrue(Channel.allowedManifest("https://cdn.example/live.m3u8?channel=123"));
+    }
+
+    @Test public void formatComesFromThePathForEveryMirror() throws Exception {
+        String dash = "https://cdn.example/live/manifest.MPD?channel=21";
+        String hls = "https://cdn.example/live/index.m3u8?other=.mpd";
+        JSONObject station = item("mixed", 7, "News")
+                .put("streams", new JSONArray().put(dash).put(hls));
+        Channel parsed = catalog(station).get(0);
+        assertEquals(List.of(dash, hls), parsed.streams);
+        assertTrue(Channel.isDash(parsed.streams.get(0)));
+        assertFalse(Channel.isDash(parsed.streams.get(1)));
+        StreamHealth health = new StreamHealth();
+        health.record(dash, StreamHealth.Result.FAILED, 0);
+        assertFalse(Channel.isDash(health.ordered(parsed.streams, 1).get(0)));
+        assertFalse(health.unavailable(parsed.streams, 1));
+    }
+
+    @Test public void dashStationsTuneAlongsideThePreviousHlsLineup() {
+        for (int number : new int[] {61, 62, 69}) {
+            assertTrue(lineup.number(number));
+            assertTrue(Channel.isDash(lineup.current().streams.get(0)));
+        }
+        assertTrue(lineup.number(41));
+        assertFalse(Channel.isDash(lineup.current().streams.get(0)));
+    }
+
+    @Test public void sessionBasedLinksAndInsecureDashAreNotReusableSources() throws Exception {
+        for (String url : List.of("http://edge02.cdn.omxx.net/live/index.mpd",
+                "https://cdn.example/live.mpd?AuthInfo=demo",
+                "https://cdn.example/live.mpd?channel=5&UserSessionId=demo",
+                "https://cdn.example/live.mpd?%75serid=demo",
+                "https://cdn.example/live.mpd?sessionId=demo",
+                "https://cdn.example/live.m3u8?access_token=demo",
+                "https://user:pass@cdn.example/live.mpd",
+                "https://cdn.example/player?file=channel.mpd")) {
+            assertFalse(url, Channel.allowedManifest(url));
+            reject(item("demo", 5, "News").put("streams", new JSONArray().put(url)));
+        }
+        assertTrue(Channel.allowedManifest("https://cdn.example/live.mpd?channel=5"));
     }
 
     @Test public void androidSixDoesNotShowUnplayableLegacyFeeds() throws Exception {
