@@ -130,10 +130,19 @@ final class LivePlayer {
                 .setAudioAttributes(AudioAttributes.DEFAULT, true)
                 .build();
         player = active;
+        // On Abante the opening spot and program may disagree about frame size.
+        // Stick to a single rendition on this feed to avoid stale borders on TV decoders.
+        String source = sources.get(attempts.index());
+        if (source.startsWith("https://amg19223-amg19223c12-amgplt0352.playout.now3.amagi.tv/")) {
+            active.setTrackSelectionParameters(active.getTrackSelectionParameters().buildUpon()
+                    .setMaxVideoSize(1280, 720)
+                    .setForceHighestSupportedBitrate(true)
+                    .build());
+        }
         active.addListener(new Events(active));
         active.setVideoSurfaceView(surface);
         active.setMediaItem(new MediaItem.Builder()
-                .setUri(sources.get(attempts.index()))
+                .setUri(source)
                 .setMimeType(MimeTypes.APPLICATION_M3U8)
                 .build());
         handler.postDelayed(this::failOver, STALL_MS);

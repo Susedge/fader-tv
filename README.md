@@ -10,7 +10,7 @@ A small, remote-first Android TV app for a Philippine household. The same APK ru
 2. On the TV, open the APK from a trusted file manager. If prompted, allow **Install unknown apps** for that file manager, install Fader TV, then turn that permission back off. Menu labels vary by device.
 3. Open **Fader TV** under Apps. Move it to the front of the apps row so it is easy to find. The app plays TV streams directly. No browser or companion player is needed.
 
-**Upgrading from 1.0–1.2?** Choose Update without uninstalling. This build uses the same package and signing key. Favorites for stations still in the catalog carry over. If the last station is gone, Fader tunes an available favorite or a default station. With an already authorized Android debugging connection, an alternative is `adb install -r dist/Fader-TV.apk`. A debug build and a personal release have different signatures.
+**Upgrading from 1.0–1.3.0?** Choose Update without uninstalling. This build uses the same package and signing key. Favorites for stations still in the catalog carry over. If the last station is gone, Fader tunes an available favorite or a default station. With an already authorized Android debugging connection, an alternative is `adb install -r dist/Fader-TV.apk`. A debug build and a personal release have different signatures.
 
 ## Watching TV
 
@@ -36,7 +36,11 @@ The floating glass guide closes after 20 seconds of inactivity. The picture stay
 
 See the [numbered guide](docs/channels.md) and [source catalog](app/src/main/assets/channels.json). **41** tunes NBA TV with a second feed for automatic failover. This is scheduled programming, not on-demand access to every game. **35** is ABC US; **56** and **57** are the US and Australian ABC news channels.
 
-The 65-station lineup uses direct HLS playlists only. There is no embedded web player, link launcher, or replay library. This also means that GMA, TV5, Kapamilya Online Live and other web-only listings from 1.2 aren't available in this build. The Filipino Channel is a separate international station, not a simulcast of Kapamilya. The [previous release](https://github.com/Susedge/fader-tv/releases/tag/v1.2.0) remains available.
+New Philippine broadcasts include **23** Abante News TV and **24** Bilyonaryo News. The Philippines group also has **26** MUX Juan, **27** INC Radio TV (video simulcast), and **28** MUX Sports.
+
+In Sports, look for **40** Premier Sports PH, **48** Premier Sports 2 PH and **49** TAP Sports PH. MUX Juan and MUX Sports are community channels, not simulcasts of GMA or TV5. An opening ad can play before a station's regular programming.
+
+The 73-station lineup uses direct HLS playlists only. There is no embedded web player, link launcher, or replay library. This also means that GMA, TV5, Kapamilya Online Live and other web-only listings from 1.2 aren't available in this build. The Filipino Channel is a separate international station, not a simulcast of Kapamilya. The [older web-player release](https://github.com/Susedge/fader-tv/releases/tag/v1.2.0) remains available.
 
 - Fader plays one station at a time. A check of the selected playlist reads up to 4 KiB and waits at most 750 ms. It never scans the whole lineup in the background. Mirrors are tried automatically. Recent failures appear with an exclamation mark; selecting one with **OK** retries it.
 - Direct streams connect to their respective providers and can carry ads, blackouts, language differences and regional schedules. The catalog includes third-party links from [IPTV-org](https://github.com/iptv-org/iptv); listings and availability do not establish broadcast rights. Fader does not host, record or redistribute video.

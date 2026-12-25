@@ -18,6 +18,11 @@ Broadcast schedules and regional availability vary. **41** is NBA TV, not a subs
 | 20 | MindaNow Network | Stories, news and culture from Mindanao |
 | 21 | CCTN 47 Cebu | Cebuano community programs during local broadcast hours |
 | 22 | Vegas Life TV | Filipino-American lifestyle and community programming from Las Vegas |
+| 23 | Abante News TV | Filipino news, public affairs and studio discussions |
+| 24 | Bilyonaryo News | Business news, interviews and Philippine current affairs |
+| 26 | MUX Juan | Filipino talk shows and current affairs on a community channel |
+| 27 | INC Radio TV | DZEM 954 video simulcast with community news and interviews |
+| 28 | MUX Sports | Filipino sports talk and coverage on a community channel |
 | 36 | CLTV36 | Central Luzon news and shows during broadcast hours |
 
 ## News
@@ -51,6 +56,7 @@ Broadcast schedules and regional availability vary. **41** is NBA TV, not a subs
 |---:|---|---|
 | 37 | HBO Boxing | Highlights and classic fights from the HBO archives |
 | 38 | GLORY Kickboxing | Kickboxing matches, highlights and fight nights |
+| 40 | Premier Sports PH | Philippine sports channel with international competitions and highlights |
 | 41 | NBA TV | NBA TV programming, game coverage, analysis and replays |
 | 42 | FIFA+ | Football stories, historic matches and highlights |
 | 43 | beIN SPORTS XTRA | Football, combat sports and international highlights |
@@ -58,6 +64,8 @@ Broadcast schedules and regional availability vary. **41** is NBA TV, not a subs
 | 45 | PFL MMA | Mixed martial arts events and fight replays |
 | 46 | ONE Championship | Mixed martial arts, Muay Thai and kickboxing |
 | 47 | Fubo Sports | Combat sports, highlights and original sports shows |
+| 48 | Premier Sports 2 PH | Tennis and other international sports on the Philippine feed |
+| 49 | TAP Sports PH | Sports events, motorsport and features on the Philippine feed |
 | 73 | Red Bull TV | Action sports, outdoor adventures and competitions |
 
 ## Entertainment

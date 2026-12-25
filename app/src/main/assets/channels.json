@@ -91,6 +91,56 @@
     ]
   },
   {
+    "id": "abante",
+    "number": 23,
+    "name": "Abante News TV",
+    "group": "Philippines",
+    "description": "Filipino news, public affairs and studio discussions",
+    "streams": [
+      "https://amg19223-amg19223c12-amgplt0352.playout.now3.amagi.tv/playlist/amg19223-amg19223c12-amgplt0352/playlist.m3u8"
+    ]
+  },
+  {
+    "id": "bnc",
+    "number": 24,
+    "name": "Bilyonaryo News",
+    "group": "Philippines",
+    "description": "Business news, interviews and Philippine current affairs",
+    "streams": [
+      "https://amg19223-amg19223c11-amgplt0352.playout.now3.amagi.tv/playlist/amg19223-amg19223c11-amgplt0352/playlist.m3u8"
+    ]
+  },
+  {
+    "id": "mux-juan",
+    "number": 26,
+    "name": "MUX Juan",
+    "group": "Philippines",
+    "description": "Filipino talk shows and current affairs on a community channel",
+    "streams": [
+      "https://183.giatvcdn.com/giatvplayout7/giatv-209323/playlist.m3u8"
+    ]
+  },
+  {
+    "id": "inc-radio-tv",
+    "number": 27,
+    "name": "INC Radio TV",
+    "group": "Philippines",
+    "description": "DZEM 954 video simulcast with community news and interviews",
+    "streams": [
+      "https://stream-243529.castr.net/6842a712b68c56f675d988f1/live_b60a96e056fc11f084c05f5d0649296b/rewind-1800.m3u8"
+    ]
+  },
+  {
+    "id": "mux-sports",
+    "number": 28,
+    "name": "MUX Sports",
+    "group": "Philippines",
+    "description": "Filipino sports talk and coverage on a community channel",
+    "streams": [
+      "https://183.giatvcdn.com/giatvplayout7/giatv-209395/playlist.m3u8"
+    ]
+  },
+  {
     "id": "cltv36",
     "number": 36,
     "name": "CLTV36",
@@ -275,6 +325,16 @@
     ]
   },
   {
+    "id": "premier-sports-ph",
+    "number": 40,
+    "name": "Premier Sports PH",
+    "group": "Sports",
+    "description": "Philippine sports channel with international competitions and highlights",
+    "streams": [
+      "https://amg19223-amg19223c3-amgplt0351.playout.now3.amagi.tv/playlist/amg19223-amg19223c3-amgplt0351/playlist.m3u8"
+    ]
+  },
+  {
     "id": "nba",
     "number": 41,
     "name": "NBA TV",
@@ -344,6 +404,26 @@
     "description": "Combat sports, highlights and original sports shows",
     "streams": [
       "https://dnf08l6u6uxnz.cloudfront.net/master.m3u8"
+    ]
+  },
+  {
+    "id": "premier-sports-2-ph",
+    "number": 48,
+    "name": "Premier Sports 2 PH",
+    "group": "Sports",
+    "description": "Tennis and other international sports on the Philippine feed",
+    "streams": [
+      "https://amg19223-amg19223c4-amgplt0351.playout.now3.amagi.tv/playlist/amg19223-amg19223c4-amgplt0351/playlist.m3u8"
+    ]
+  },
+  {
+    "id": "tap-sports-ph",
+    "number": 49,
+    "name": "TAP Sports PH",
+    "group": "Sports",
+    "description": "Sports events, motorsport and features on the Philippine feed",
+    "streams": [
+      "https://amg19223-amg19223c2-amgplt0351.playout.now3.amagi.tv/playlist/amg19223-amg19223c2-amgplt0351/playlist.m3u8"
     ]
   },
   {

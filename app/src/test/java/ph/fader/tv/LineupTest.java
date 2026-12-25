@@ -41,6 +41,22 @@ public class LineupTest {
         }
     }
 
+    @Test public void pinoyAdditionsTuneByNumberInTheirGuideGroups() {
+        lineup.setGroup(List.of(Lineup.GROUPS).indexOf("Philippines"));
+        for (int number : new int[]{23, 24, 26, 27, 28}) {
+            assertTrue(lineup.number(number));
+            assertEquals("Philippines", Lineup.GROUPS[lineup.group]);
+            assertEquals(1, lineup.current().streams.size());
+            assertTrue(lineup.current().streams.get(0).startsWith("https://"));
+        }
+        lineup.setGroup(List.of(Lineup.GROUPS).indexOf("Sports"));
+        for (int number : new int[]{40, 48, 49}) {
+            assertTrue(lineup.number(number));
+            assertEquals("Sports", Lineup.GROUPS[lineup.group]);
+            assertTrue(lineup.current().id.endsWith("-ph"));
+        }
+    }
+
     @Test public void everyCategoryIsReachableAndWrapsBackToAll() {
         Set<Channel> visited = new HashSet<>();
         for (int group = 1; group < Lineup.FAVORITES; group++) {

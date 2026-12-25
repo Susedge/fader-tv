@@ -265,6 +265,14 @@ final class TvScreen extends View {
             case "filamtv": label="FA"; color=0xffb73344; break;
             case "tfc": label="TFC"; color=0xff264a87; break;
             case "cinema-one": label="C1"; color=0xff744caf; break;
+            case "abante": label="AN"; color=0xffaf243c; break;
+            case "bnc": label="BNC"; color=0xff1b4d98; break;
+            case "inc-radio-tv": label="954"; color=0xff156049; break;
+            case "mux-juan": label="MJ"; color=0xff6853a3; break;
+            case "mux-sports": label="MS"; color=0xff36559e; break;
+            case "premier-sports-ph": label="PS"; color=0xff8d5209; break;
+            case "premier-sports-2-ph": label="PS2"; color=0xff754514; break;
+            case "tap-sports-ph": label="TAP"; color=0xffa42944; break;
             case "cltv36": label="36"; color=0xff217145; break;
             case "cctn47": label="47"; color=0xff83612b; break;
             case "al-jazeera": label="AJ"; color=0xff97620a; break;
