@@ -21,16 +21,21 @@ import java.util.Locale;
  */
 @SuppressLint("ViewConstructor") // Built directly with the lineup, never inflated from XML.
 final class TvScreen extends View {
+    interface Health { boolean unavailable(Channel channel); }
     enum State { EXTERNAL, LOADING, RETRYING, PLAYING, FAILED }
-    static final RectF PREVIEW = new RectF(470, 83, 918, 335);
+    static final RectF PREVIEW = new RectF(470, 111, 918, 363);
     private static final int BG = 0xff09141b, INK = 0xff072b2b, WHITE = 0xfff6f9fc,
             MINT = 0xff65eccb, MUTED = 0xffa3b4bf, ROW = 0xff13232e, RULE = 0xff24353f;
     private static final Typeface NORMAL = Typeface.create("sans-serif", Typeface.NORMAL);
     private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private static final Typeface BOLD = Typeface.create("sans-serif", Typeface.BOLD);
-    private static final String[] TABS = {"All", "Philippines", "News", "Explore", "Favorites"};
-    private static final float[] TAB_X = {42, 102, 210, 279, 365};
-    private static final int ROWS = 6;
+    private static final String[] TABS = Lineup.GROUPS;
+    private static final int ROWS = Lineup.PAGE_SIZE;
+    private static final int[] BADGE_COLORS = {0xff126591, 0xff6751af, 0xff086455,
+            0xff864974, 0xff344b92, 0xff90461e, 0xff336036, 0xffa52b45};
+    private final float[] tabWidths = new float[TABS.length];
+    private final float tabSpacing;
+    private final Health health;
 
     final Lineup lineup;
     boolean guide = true, canResume, offline, resolving, showInfo;
@@ -49,20 +54,31 @@ final class TvScreen extends View {
             0x00071018, 0xef071018, Shader.TileMode.CLAMP);
     private float scale, xOffset, yOffset;
 
-    TvScreen(Context context, Lineup lineup) {
+    TvScreen(Context context, Lineup lineup, Health health) {
         super(context);
         this.lineup = lineup;
+        this.health = health;
+        float available = 868;
+        for (int i = 0; i < TABS.length; i++) {
+            tabWidths[i] = width(TABS[i], 16, BOLD);
+            available -= tabWidths[i];
+        }
+        tabSpacing = available / (TABS.length - 1);
         setFocusable(true);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
     void describeSelection() {
         Channel c = lineup.current();
-        String s = TABS[lineup.group] + ". " + (c == null ? "No favorites yet" :
+        String s = TABS[lineup.group] + ". " + (c == null ? emptyMessage() :
                 "Channel " + c.number + ". " + c.name + ". " + c.description +
                 (c.external() ? ". Press OK to open YouTube." : ". Press OK to watch."));
         setContentDescription(s);
         if (isShown()) announceForAccessibility(s);
+    }
+
+    private String emptyMessage() {
+        return lineup.group == Lineup.FAVORITES ? "No favorites yet" : "No channels here";
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
@@ -104,7 +120,7 @@ final class TvScreen extends View {
                 paint.setShader(null);
                 badge(c, channel, 46, 433, 59);
                 text(c, "CH " + channel.digits() + "    /    " + channel.group, 125, 447, 15, MINT, MEDIUM, false);
-                text(c, channel.name, 125, 483, 28, WHITE, BOLD, false);
+                text(c, channel.name, 125, 483, fit(channel.name, 28, 610), WHITE, BOLD, false);
                 text(c, "OK   Channel guide", 762, 482, 17, WHITE, MEDIUM, false);
             }
         }
@@ -131,20 +147,18 @@ final class TvScreen extends View {
         c.drawPath(path, paint);
         paint.setShader(null);
         drawHeader(c);
-        for (int i=0;i<TABS.length;i++) {
+        float x = 46;
+        for (int i = 0; i < TABS.length; i++) {
             boolean selected = lineup.group == i;
-            float x = TAB_X[i];
-            if (i == 0) x += 11;
-            text(c, TABS[i], x, 99, 15.5f, selected ? MINT : MUTED, selected ? BOLD : MEDIUM, false);
-            if (selected) {
-                float w = width(TABS[i], 15.5f, BOLD);
-                rect(c, x-4, 108, x+w+4, 111, 2, MINT);
-            }
+            text(c, TABS[i], x + tabWidths[i] / 2, 86, 16, selected ? MINT : MUTED,
+                    selected ? BOLD : MEDIUM, true);
+            if (selected) rect(c, x-4, 94, x+tabWidths[i]+4, 97, 2, MINT);
+            x += tabWidths[i] + tabSpacing;
         }
 
         if (ch == null) {
             star(c, 241, 237, 28, MINT);
-            text(c, lineup.group == 4 ? "No favorites yet" : "No channels here", 241, 294, 23, WHITE, BOLD, true);
+            text(c, emptyMessage(), 241, 294, 23, WHITE, BOLD, true);
             text(c, "Use left or right to switch groups.", 241, 323, 16, MUTED, NORMAL, true);
             text(c, "Hold OK on a channel to save it.", 241, 347, 16, MUTED, NORMAL, true);
             c.save();
@@ -154,12 +168,12 @@ final class TvScreen extends View {
         } else {
             int start = firstRow(), count = lineup.visible.size();
             for (int i=start; i<Math.min(count,start+ROWS); i++) {
-                drawRow(c, lineup.visible.get(i), 123 + (i-start)*57, i==lineup.index);
+                drawRow(c, lineup.visible.get(i), 111 + (i-start)*59, i==lineup.index);
             }
             if (count > ROWS) {
-                rect(c, 449, 125, 452, 457, 2, RULE);
-                float top = 125 + 332f * start / count;
-                rect(c, 449, top, 452, top + 332f * ROWS / count, 2, 0xff587782);
+                rect(c, 449, 113, 452, 455, 2, RULE);
+                float top = 113 + 342f * start / count;
+                rect(c, 449, top, 452, top + 342f * ROWS / count, 2, 0xff587782);
             }
             if (state != State.PLAYING || resolving) {
                 c.save();
@@ -168,16 +182,16 @@ final class TvScreen extends View {
                 c.restore();
             }
             if (state == State.PLAYING && !resolving) {
-                rect(c, 484, 96, 549, 121, 6, 0xde0a1922);
-                circle(c, 497, 108.5f, 3.5f, MINT);
-                text(c, "LIVE", 508, 113, 13, WHITE, BOLD, false);
+                rect(c, 484, 124, 549, 149, 6, 0xde0a1922);
+                circle(c, 497, 136.5f, 3.5f, MINT);
+                text(c, "LIVE", 508, 141, 13, WHITE, BOLD, false);
             }
             text(c, "CH " + ch.digits() + "   /   " + ch.group.toUpperCase(Locale.ENGLISH),
-                    470, 365, 13, MINT, BOLD, false);
+                    470, 386, 13, MINT, BOLD, false);
             String position = (lineup.index+1) + " of " + count;
-            text(c, position, 918 - width(position,14,MEDIUM), 365, 14, MUTED, MEDIUM, false);
-            float titleSize = fit(ch.name, 28, 448);
-            text(c, ch.name, 469, 401, titleSize, WHITE, BOLD, false);
+            text(c, position, 918 - width(position,14,MEDIUM), 386, 14, MUTED, MEDIUM, false);
+            float titleSize = fit(ch.name, 26, 448);
+            text(c, ch.name, 469, 416, titleSize, WHITE, BOLD, false);
             description(c, ch.description);
         }
         drawFooter(c, ch);
@@ -210,6 +224,9 @@ final class TvScreen extends View {
         if (ch.external()) {
             rect(c, 402, top+18, 423, top+33, 4, focused ? INK : 0xff90a8b6);
             triangle(c, 410, top+21.5f, 416, top+29.5f, focused ? MINT : ROW);
+        } else if (health.unavailable(ch) && (!focused || state == State.FAILED)) {
+            circle(c, 412, top+25, 9, focused ? INK : 0xffffbd69);
+            text(c, "!", 412, top+30, 14, focused ? MINT : INK, BOLD, true);
         } else if (focused) {
             for (int i=0; i<4; i++) {
                 float h = (i==1 ? 18 : (i==2 ? 11 : 7));
@@ -223,25 +240,28 @@ final class TvScreen extends View {
         paint.setTextSize(17);
         int cut = paint.breakText(label,true,444,null);
         if (cut == label.length()) {
-            text(c, label, 470, 431, 17, MUTED, NORMAL, false);
+            text(c, label, 470, 442, 17, MUTED, NORMAL, false);
             return;
         }
         int split = label.lastIndexOf(' ',cut);
         if (split <= 0) split = cut;
-        text(c, label.substring(0,split), 470, 429, 17, MUTED, NORMAL, false);
+        text(c, label.substring(0,split), 470, 441, 17, MUTED, NORMAL, false);
         String rest = label.substring(split).trim();
         cut = paint.breakText(rest,true,428,null);
-        text(c, cut==rest.length() ? rest : rest.substring(0,cut) + "…", 470, 451, 17, MUTED, NORMAL, false);
+        text(c, cut==rest.length() ? rest : rest.substring(0,cut) + "…", 470, 462, 17, MUTED, NORMAL, false);
     }
 
     private void drawFooter(Canvas c, Channel ch) {
-        rect(c, 42, 474, 918, 475, 0, RULE);
+        rect(c, 42, 478, 918, 479, 0, RULE);
         key(c, 42, "↑ ↓", "Channel");
         key(c, 185, "← →", "Group");
         if (ch != null) {
             key(c, 318, "OK", resolving ? "Opening…" : state == State.FAILED ?
                     (ch.youtube.isEmpty() ? "Retry" : "YouTube") : ch.external() ? "YouTube" : "Watch");
             key(c, 461, "Hold OK", lineup.favorites.contains(ch.id) ? "Unfavorite" : "Favorite");
+            if (!offline && !resolving && !ch.external() && !ch.youtube.isEmpty()) {
+                key(c, 628, "Menu", state == State.FAILED ? "Retry" : "YouTube");
+            }
         }
         key(c, 778, "Back", canResume ? "Resume" : "Exit");
     }
@@ -275,7 +295,9 @@ final class TvScreen extends View {
             triangle(c, 216, 112, 238, 140, WHITE);
             rect(c, 18, 214, 42, 231, 4, 0xffed303d);
             triangle(c, 28, 218, 35, 227, WHITE);
-            text(c, "Watch on YouTube", 51, 228, 15.5f, WHITE, MEDIUM, false);
+            String source = ch.youtube.endsWith("/videos") ? "Episodes on YouTube" :
+                    ch.youtube.endsWith("/streams") ? "Live & replays on YouTube" : "Watch on YouTube";
+            text(c, source, 51, 228, 15.5f, WHITE, MEDIUM, false);
         } else {
             c.drawColor(0x98051420);
             String message = offline ? "No internet connection" : resolving ? "Opening YouTube…"
@@ -283,7 +305,7 @@ final class TvScreen extends View {
                     state == State.RETRYING ? "Reconnecting…" : "Tuning in…";
             text(c, message, 224, 125, 22, WHITE, BOLD, true);
             String hint = offline ? "Check your Wi-Fi connection" :
-                    state == State.FAILED ? (ch.youtube.isEmpty() ? "Press OK to retry" : "Press OK to try YouTube") : ch.name;
+                    state == State.FAILED ? (ch.youtube.isEmpty() ? "Press OK to retry" : "OK for YouTube   •   Menu to retry") : ch.name;
             text(c, hint, 224, 153, fit(hint,16,402), WHITE, NORMAL, true);
         }
     }
@@ -314,7 +336,19 @@ final class TvScreen extends View {
             case "wildearth": label="WE"; color=0xff56642c; break;
             case "cgtn-doc": label="DOC"; color=0xff946042; break;
             case "red-bull": label="RB"; color=0xff363c98; break;
-            default: label=ch.name.substring(0,1); color=0xff23516a;
+            case "abc-us": label="abc"; color=0xff060b13; break;
+            case "abc-au": label="ABC"; color=0xff225382; break;
+            case "cartoon-network": label="CN"; color=0xff101016; break;
+            case "wb-kids": label="WB"; color=0xff034dbb; break;
+            case "disney-jr": label="Jr"; color=0xffbb2c44; break;
+            case "disney-channel": label="DC"; color=0xff305ebb; break;
+            case "metv-toons": label="Me"; color=0xff9d6500; break;
+            case "nba": label="NBA"; color=0xff1f438d; break;
+            case "one-sports": label="ONE"; color=0xff9b4625; break;
+            case "bbc-earth": label="BBC"; color=0xff17624d; break;
+            default:
+                label=ch.monogram;
+                color=BADGE_COLORS[Math.abs(ch.id.hashCode() % BADGE_COLORS.length)];
         }
         rect(c,x,y,x+size,y+size,size*.2f,color);
         float font=size*(label.length()>2 ? .34f : label.length()==2 ? .44f : .71f);

@@ -68,7 +68,8 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         surface = new SurfaceView(this);
-        screen = new TvScreen(this, lineup);
+        screen = new TvScreen(this, lineup,
+                channel -> player != null && player.recentlyUnavailable(channel.streams));
         screen.guide = !lineup.current().id.equals(last) || lineup.current().external();
         root.addView(surface, new FrameLayout.LayoutParams(1,1));
         root.addView(screen, new FrameLayout.LayoutParams(-1,-1));
@@ -367,11 +368,21 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
         }
         if ((key >= KeyEvent.KEYCODE_DPAD_UP
                 && key <= KeyEvent.KEYCODE_DPAD_RIGHT)
-                || key == KeyEvent.KEYCODE_CHANNEL_UP || key == KeyEvent.KEYCODE_CHANNEL_DOWN) {
+                || key == KeyEvent.KEYCODE_CHANNEL_UP || key == KeyEvent.KEYCODE_CHANNEL_DOWN
+                || key == KeyEvent.KEYCODE_PAGE_UP || key == KeyEvent.KEYCODE_PAGE_DOWN) {
             ui.removeCallbacks(enterNumber);
             screen.numeric = "";
         }
         switch (key) {
+            case KeyEvent.KEYCODE_PAGE_UP:
+            case KeyEvent.KEYCODE_PAGE_DOWN:
+                cancelHold();
+                if (!screen.guide) showGuide(true);
+                int oldIndex = lineup.index;
+                lineup.page(key == KeyEvent.KEYCODE_PAGE_DOWN ? 1 : -1);
+                if (lineup.index != oldIndex) tune(350);
+                else screen.invalidate();
+                return true;
             case KeyEvent.KEYCODE_DPAD_UP:
             case KeyEvent.KEYCODE_DPAD_DOWN:
             case KeyEvent.KEYCODE_CHANNEL_UP:
@@ -397,9 +408,16 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
                     }
                 } else showGuide(true);
                 return true;
+            case KeyEvent.KEYCODE_MENU:
+                if (event.getRepeatCount() != 0 || screen.resolving) return true;
+                Channel selected = lineup.current();
+                if (screen.state == State.FAILED && !screen.offline) tune(0);
+                else if (!screen.guide) showGuide(true);
+                else if (selected != null && !selected.external() && !selected.youtube.isEmpty()
+                        && !screen.offline) openYouTube(selected);
+                return true;
             case KeyEvent.KEYCODE_INFO:
             case KeyEvent.KEYCODE_GUIDE:
-            case KeyEvent.KEYCODE_MENU:
                 if (!screen.guide) showGuide(true);
                 return true;
             case KeyEvent.KEYCODE_BOOKMARK:

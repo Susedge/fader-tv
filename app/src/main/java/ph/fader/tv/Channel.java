@@ -9,25 +9,28 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /** A stable ID, not the display number, carries preferences across lineup changes. */
 final class Channel {
-    final String id, name, group, description, youtube;
+    final String id, name, group, description, youtube, monogram;
     final int number;
     final List<String> streams;
 
     private Channel(JSONObject item) throws JSONException {
         id = item.getString("id");
         name = item.getString("name").trim();
-        group = item.getString("group");
+        String category = item.getString("group");
+        // Owner-hosted 1.0 catalogs can still be used after the guide expansion.
+        group = "Explore".equals(category) ? "Documentaries" : category;
         number = item.getInt("number");
         description = item.getString("description").trim();
         youtube = item.optString("youtube", "");
         if (!id.matches("[a-z0-9-]{1,40}") || name.isEmpty() || name.length() > 45
                 || number < 1 || number > 99 || description.isEmpty() || description.length() > 120
                 || name.contains("\n") || description.contains("\n")
-                || !("Philippines".equals(group) || "News".equals(group) || "Explore".equals(group))) {
+                || !Lineup.isChannelGroup(group)) {
             throw new IllegalArgumentException("Invalid channel: " + id);
         }
 
@@ -41,15 +44,29 @@ final class Channel {
             sources.add(value);
         }
         streams = Collections.unmodifiableList(sources);
+        monogram = initials(name);
         if (!youtube.isEmpty()) {
             URI target = https(youtube);
             if (!"www.youtube.com".equals(target.getHost()) || target.getPort() != -1
-                    || !youtube.matches("https://www\\.youtube\\.com/(@[A-Za-z0-9._-]+/(live|streams)|watch\\?v=[A-Za-z0-9_-]{11})")) {
+                    || !youtube.matches("https://www\\.youtube\\.com/(@[A-Za-z0-9._-]+/(live|streams|videos)|watch\\?v=[A-Za-z0-9_-]{11})")) {
                 throw new IllegalArgumentException("Bad YouTube link");
             }
         } else if (streams.isEmpty()) {
             throw new IllegalArgumentException("Missing stream");
         }
+    }
+
+    private static String initials(String title) {
+        StringBuilder shortName = new StringBuilder();
+        for (String word : title.split("[^A-Za-z0-9]+")) {
+            if (word.isEmpty()) continue;
+            if (shortName.length() == 0 && word.length() <= 3
+                    && word.equals(word.toUpperCase(Locale.ROOT))) return word;
+            shortName.append(word.charAt(0));
+            if (shortName.length() == 2) break;
+        }
+        if (shortName.length() == 0) return title.substring(0, title.offsetByCodePoints(0, 1));
+        return shortName.toString().toUpperCase(Locale.ROOT);
     }
 
     private static URI https(String value) {

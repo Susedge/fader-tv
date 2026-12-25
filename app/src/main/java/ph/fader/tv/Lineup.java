@@ -7,7 +7,18 @@ import java.util.Set;
 
 /** D-pad navigation. Filtering never changes the underlying channel order. */
 final class Lineup {
-    static final String[] GROUPS = {"All", "Philippines", "News", "Explore", "Favorites"};
+    static final String[] GROUPS = {
+            "All", "Philippines", "News", "Movies", "Sports", "Entertainment",
+            "Cartoons", "Documentaries", "Favorites"
+    };
+    static final int FAVORITES = GROUPS.length - 1;
+    static final int PAGE_SIZE = 6;
+
+    static boolean isChannelGroup(String name) {
+        // All and Favorites are built from the catalog and the viewer's preferences.
+        for (int i = 1; i < FAVORITES; i++) if (GROUPS[i].equals(name)) return true;
+        return false;
+    }
     final List<Channel> all;
     final List<Channel> visible = new ArrayList<>();
     final Set<String> favorites;
@@ -50,6 +61,11 @@ final class Lineup {
         if (!visible.isEmpty()) index = (index + step + visible.size()) % visible.size();
     }
 
+    void page(int direction) {
+        if (visible.isEmpty()) return;
+        index = Math.max(0, Math.min(visible.size() - 1, index + direction * PAGE_SIZE));
+    }
+
     void changeGroup(int delta) {
         Channel previous = current();
         group = (group + delta + GROUPS.length) % GROUPS.length;
@@ -62,7 +78,7 @@ final class Lineup {
         if (c == null) return false;
         boolean added = favorites.add(c.id);
         if (!added) favorites.remove(c.id);
-        if (group == GROUPS.length - 1) rebuild();
+        if (group == FAVORITES) rebuild();
         return added;
     }
 
@@ -70,7 +86,7 @@ final class Lineup {
         visible.clear();
         for (Channel c : all) {
             if (group == 0 || GROUPS[group].equals(c.group)
-                    || (group == GROUPS.length - 1 && favorites.contains(c.id))) visible.add(c);
+                    || (group == FAVORITES && favorites.contains(c.id))) visible.add(c);
         }
         index = Math.max(0, Math.min(index, visible.size() - 1));
     }

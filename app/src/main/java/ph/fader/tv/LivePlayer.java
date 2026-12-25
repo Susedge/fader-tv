@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.SurfaceView;
 
 import androidx.media3.common.AudioAttributes;
@@ -20,6 +21,11 @@ import androidx.media3.exoplayer.hls.HlsMediaSource;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import ph.fader.tv.HlsHealth.Result;
 
 /** One foreground HLS channel. Calls and callbacks are on the main thread. */
 @SuppressLint("UnsafeOptInUsageError")
@@ -33,6 +39,9 @@ final class LivePlayer {
 
     private static final int STALL_MS = 14_000;
     private static final int STABLE_MS = 30_000;
+    private static final int PROBE_BUDGET_MS = 750;
+    private static final HlsHealth HEALTH = new HlsHealth();
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Context context;
     private final SurfaceView surface;
     private final Listener listener;
@@ -41,9 +50,11 @@ final class LivePlayer {
             new DefaultHttpDataSource.Factory()
                     .setConnectTimeoutMs(5000)
                     .setReadTimeoutMs(7000)
-                    .setUserAgent("FaderTV/1.0 (Android TV)"));
+                    .setUserAgent(HlsProbe.USER_AGENT));
 
     private List<String> sources = Collections.emptyList();
+    private Future<?> probe;
+    private int generation;
     private StreamAttempts attempts;
     private ExoPlayer player;
     private boolean released;
@@ -68,9 +79,44 @@ final class LivePlayer {
     public void retry() {
         if (sources.isEmpty()) return;
         clearAttempt();
-        attempts = new StreamAttempts(sources.size());
         listener.onLoading(false);
+        long now = SystemClock.elapsedRealtime();
+        String preferred = HEALTH.ordered(sources, now).get(0);
+        if (HEALTH.cached(preferred, now) != null) {
+            beginPlayback();
+            return;
+        }
+
+        // Only the selected channel's first candidate. Never wait on slow DNS or an old tune.
+        int token = generation;
+        handler.postDelayed(() -> checked(token, preferred, Result.UNKNOWN), PROBE_BUDGET_MS);
+        probe = worker.submit(() -> {
+            Result result = HlsProbe.check(preferred);
+            if (!Thread.currentThread().isInterrupted()) {
+                handler.post(() -> checked(token, preferred, result));
+            }
+        });
+    }
+
+    private void checked(int token, String url, Result result) {
+        if (token != generation) return;
+        clearAttempt();
+        HEALTH.record(url, result, SystemClock.elapsedRealtime());
+        beginPlayback();
+    }
+
+    private void beginPlayback() {
+        sources = HEALTH.ordered(sources, SystemClock.elapsedRealtime());
+        attempts = new StreamAttempts(sources.size());
         startAttempt();
+    }
+
+    public boolean recentlyUnavailable(List<String> urls) {
+        return HEALTH.unavailable(urls, SystemClock.elapsedRealtime());
+    }
+
+    private void record(Result result) {
+        HEALTH.record(sources.get(attempts.index()), result, SystemClock.elapsedRealtime());
     }
 
     private void startAttempt() {
@@ -96,6 +142,7 @@ final class LivePlayer {
     }
 
     private void failOver() {
+        record(Result.FAILED);
         clearAttempt();
         int delayMs = attempts.nextDelayMs();
         if (delayMs == StreamAttempts.EXHAUSTED) {
@@ -107,7 +154,12 @@ final class LivePlayer {
     }
 
     private void clearAttempt() {
-        // This private handler owns only this attempt's stall, retry and stability timers.
+        generation++;
+        if (probe != null) {
+            probe.cancel(true);
+            probe = null;
+        }
+        // This private handler owns only the current tune's probe and playback timers.
         handler.removeCallbacksAndMessages(null);
         ExoPlayer old = player;
         player = null; // Disregard callbacks during release and after fast channel changes.
@@ -115,6 +167,7 @@ final class LivePlayer {
     }
 
     public void stop() {
+        if (player != null && player.isPlaying()) record(Result.PLAYED);
         clearAttempt();
         sources = Collections.emptyList();
     }
@@ -122,6 +175,7 @@ final class LivePlayer {
     public void release() {
         released = true;
         stop();
+        worker.shutdownNow();
     }
 
     private final class Events implements Player.Listener {
@@ -166,6 +220,7 @@ final class LivePlayer {
         private void signalIfReady() {
             if (!waiting || !rendered || owner.getPlaybackState() != Player.STATE_READY) return;
             waiting = false;
+            record(Result.PLAYED);
             handler.removeCallbacksAndMessages(null);
             handler.postDelayed(attempts::markStable, STABLE_MS);
             listener.onPlaying();

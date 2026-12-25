@@ -45,6 +45,68 @@ public class LineupTest {
         assertSame(channels.get(0), lineup.current());
     }
 
+    @Test public void everyBundledCategoryIsReachableAndWrapsBackToAll() {
+        assertTrue(channels.size() >= 50);
+        assertTrue(channels.size() <= 99);
+        assertTrue(lineup.find("abc-us").name.contains("News"));
+        assertEquals("News", lineup.find("abc-us").group);
+        assertTrue(lineup.find("abc-us").external());
+        assertEquals("https://www.youtube.com/@ABCNews/live", lineup.find("abc-us").youtube);
+        assertFalse(lineup.find("cartoon-network").external());
+        assertFalse(lineup.find("cartoon-network").youtube.isEmpty());
+        int visited = 0;
+        for (int group = 1; group < Lineup.FAVORITES; group++) {
+            lineup.changeGroup(1);
+            String category = Lineup.GROUPS[group];
+            assertNotNull(category, lineup.current());
+            for (Channel c : lineup.visible) assertEquals(category, c.group);
+            visited += lineup.visible.size();
+        }
+        assertEquals(channels.size(), visited);
+        lineup.changeGroup(1);
+        assertNull(lineup.current());
+        lineup.page(1);
+        assertEquals(0, lineup.index);
+        lineup.changeGroup(1);
+        assertEquals(0, lineup.group);
+        assertEquals(channels, lineup.visible);
+    }
+
+    @Test public void pageKeysMoveByOneScreenAndStopAtEdges() {
+        lineup.page(-1);
+        assertEquals(0, lineup.index);
+        lineup.page(1);
+        assertEquals(Lineup.PAGE_SIZE, lineup.index);
+        lineup.select(channels.get(channels.size() - 2));
+        lineup.page(1);
+        assertEquals(channels.size() - 1, lineup.index);
+        lineup.page(1);
+        assertSame(channels.get(channels.size() - 1), lineup.current());
+    }
+
+    @Test public void legacyCatalogAndFavoritesStillWorkAfterUpgrade() throws Exception {
+        JSONObject old = new JSONArray(json).getJSONObject(0);
+        old.put("id", "living-asia").put("group", "Explore").put("number", 70);
+        List<Channel> parsed = Channel.parse(new JSONArray().put(old).toString());
+        Lineup restored = new Lineup(parsed, Collections.singleton("living-asia"), "living-asia");
+        restored.changeGroup(-1);
+        assertEquals("Documentaries", restored.current().group);
+        assertEquals(70, restored.current().number);
+    }
+
+    @Test public void onlySupportedGroupsAndOfficialYouTubePathsAreAccepted() throws Exception {
+        JSONObject item = new JSONArray(json).getJSONObject(0);
+        item.put("youtube", "https://www.youtube.com/@cartoonnetworkasia/videos");
+        JSONArray catalog = new JSONArray().put(item);
+        assertTrue(Channel.parse(catalog.toString()).get(0).external());
+        for (String group : new String[]{"Favorites", "All", "Other", ""}) {
+            item.put("group", group);
+            reject(catalog.toString());
+        }
+        item.put("group", "Cartoons").put("youtube", "https://www.youtube.com/@evil/videos?url=https://example.com");
+        reject(catalog.toString());
+    }
+
     @Test public void favoriteRemovalKeepsSelectionInBounds() {
         lineup.number(7);
         assertTrue(lineup.toggleFavorite());

@@ -1,7 +1,7 @@
 // Node 18+. Default: validate the bundled catalog offline. --live also probes
 // public manifest text and YouTube pages, never video segments or key files.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 
 const file = new URL('../app/src/main/assets/channels.json', import.meta.url);
 const channels = JSON.parse(await readFile(file, 'utf8'));
@@ -24,7 +24,8 @@ for (const c of channels) {
     !numbers.has(c.number), 'Invalid or duplicate channel: ' + c.number);
   ids.add(c.id);
   numbers.add(c.number);
-  assert(['Philippines', 'News', 'Explore'].includes(c.group), c.id + ': invalid group');
+  assert(['Philippines', 'News', 'Movies', 'Sports', 'Entertainment', 'Cartoons',
+    'Documentaries'].includes(c.group), c.id + ': invalid group');
   for (const text of [c.name, c.description]) {
     assert(typeof text === 'string' && text.trim() && !text.includes('\n'), c.id + ': missing label');
   }
@@ -37,7 +38,7 @@ for (const c of channels) {
     checks.push([c.id + ' [' + (index + 1) + ']', () => manifest(url)]);
   }
   if (c.youtube) {
-    assert(/^https:\/\/www\.youtube\.com\/(?:@[\w.-]+\/(?:live|streams)|watch\?v=[\w-]{11})$/.test(c.youtube),
+    assert(/^https:\/\/www\.youtube\.com\/(?:@[\w.-]+\/(?:live|streams|videos)|watch\?v=[\w-]{11})$/.test(c.youtube),
       c.id + ': invalid YouTube link');
     checks.push([c.id, () => youtube(c.youtube)]);
   }
@@ -45,9 +46,12 @@ for (const c of channels) {
 
 const native = channels.filter(c => c.streams.length).length;
 console.log(channels.length + ' channels: ' + native + ' HLS, ' + (channels.length - native) + ' YouTube only.');
+console.log(channels.filter(c => c.streams.length > 1).length + ' with HLS mirrors, ' +
+  channels.filter(c => c.streams.length && c.youtube).length + ' with YouTube fallback.');
 
 async function download(url, mime) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+  const headers = String(url).includes('www.youtube.com/') ? {} : {'User-Agent': 'FaderTV/1.1 (Android TV)'};
+  const response = await fetch(url, { headers, signal: AbortSignal.timeout(12000) });
   if (!response.ok || !response.url.startsWith('https://') ||
       !mime.test(response.headers.get('content-type') ?? '')) {
     await response.body?.cancel();
@@ -70,6 +74,28 @@ async function youtube(url) {
   const { text } = await download(url, /text\/html/i);
   assert(text.includes('YouTube'), 'Not a YouTube page');
   return text.includes('"isLiveNow":true') ? 'YouTube: live' : 'YouTube: page available, live status unknown';
+}
+
+if (process.argv.includes('--guide')) {
+  const lines = [
+    '# Fader TV channel numbers', '',
+    'Use the number keys or move left and right through the guide. Hold **OK** to save a favorite.',
+    'YouTube live pages may show a replay when the station is off air. A library is not a live simulcast.'
+  ];
+  for (const group of new Set(channels.map(c => c.group))) {
+    lines.push('', '## ' + group, '', '| # | Station | Opens in | Alternative |', '|---:|---|---|---|');
+    for (const c of channels.filter(c => c.group === group)) {
+      const yt = c.youtube?.endsWith('/videos') ? 'YouTube library'
+        : c.youtube?.endsWith('/streams') ? 'YouTube live & replays' : 'YouTube live';
+      const direct = c.streams.length > 0;
+      const backup = [];
+      if (c.streams.length > 1) backup.push('Automatic mirror');
+      if (direct && c.youtube) backup.push(yt);
+      lines.push('| ' + String(c.number).padStart(2, '0') + ' | ' + c.name.replaceAll('|', '\\|')
+        + ' | ' + (direct ? 'Fader TV' : yt) + ' | ' + (backup.join(', ') || '—') + ' |');
+    }
+  }
+  await writeFile(new URL('../docs/channels.md', import.meta.url), lines.join('\n') + '\n');
 }
 
 if (process.argv.includes('--live')) {

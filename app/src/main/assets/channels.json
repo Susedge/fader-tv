@@ -36,6 +36,33 @@
     "youtube": "https://www.youtube.com/@gmanetwork/live"
   },
   {
+    "id": "abs-news",
+    "number": 8,
+    "name": "ABS-CBN News",
+    "group": "Philippines",
+    "description": "TV Patrol and breaking stories from the Philippines",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@abscbnnews/live"
+  },
+  {
+    "id": "one-news",
+    "number": 9,
+    "name": "One News PH",
+    "group": "Philippines",
+    "description": "The Big Story, government briefings and current affairs",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@OneNewsPH/streams"
+  },
+  {
+    "id": "gma-regional",
+    "number": 10,
+    "name": "GMA Regional TV",
+    "group": "Philippines",
+    "description": "Local newscasts from Luzon, Visayas and Mindanao",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@gmaregionaltv/streams"
+  },
+  {
     "id": "dzrh",
     "number": 11,
     "name": "DZRH News TV",
@@ -70,7 +97,8 @@
     "description": "Faith and community programs from Iglesia Ni Cristo",
     "streams": [
       "https://stream-243529.castr.net/6842a712b68c56f675d988f1/live_f5ac22b0566511f0805217b960326aaa/rewind-1800.m3u8"
-    ]
+    ],
+    "youtube": "https://www.youtube.com/@INCNewsandUpdates/videos"
   },
   {
     "id": "filamtv",
@@ -80,7 +108,8 @@
     "description": "Filipino community stories and entertainment from Las Vegas",
     "streams": [
       "https://cdn.vegasplus.us/vegas/ftv/playlist.m3u8"
-    ]
+    ],
+    "youtube": "https://www.youtube.com/@filamtvnetwork/videos"
   },
   {
     "id": "hope-ph",
@@ -90,7 +119,8 @@
     "description": "Family, health and faith programs from the Philippines",
     "streams": [
       "https://jstre.am/live/jsl:nX5eC7gQvZb.m3u8"
-    ]
+    ],
+    "youtube": "https://www.youtube.com/@HopeChannelPhilippines/streams"
   },
   {
     "id": "net25",
@@ -109,7 +139,8 @@
     "description": "Central Luzon news and shows during broadcast hours",
     "streams": [
       "https://live.cltv36.tv:5443/LiveApp/streams/cltvlive.m3u8"
-    ]
+    ],
+    "youtube": "https://www.youtube.com/@cltv36/streams"
   },
   {
     "id": "al-jazeera",
@@ -179,20 +210,399 @@
     "youtube": "https://www.youtube.com/@markets/live"
   },
   {
+    "id": "abc-us",
+    "number": 56,
+    "name": "ABC News Live US",
+    "group": "News",
+    "description": "US headlines and live reports on ABC News’ YouTube channel",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@ABCNews/live"
+  },
+  {
+    "id": "abc-au",
+    "number": 57,
+    "name": "ABC News Australia",
+    "group": "News",
+    "description": "Australian news, interviews and Asia-Pacific coverage",
+    "streams": [
+      "https://abc-news-dmd-streams-1.akamaized.net/out/v1/701126012d044971b3fa89406a440133/index.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@abcnewsaustralia/live"
+  },
+  {
+    "id": "reuters",
+    "number": 58,
+    "name": "Reuters TV",
+    "group": "News",
+    "description": "Breaking stories and reports from Reuters correspondents",
+    "streams": [
+      "https://amg00453-reuters-amg00453c1-rakuten-uk-2110.playouts.now.amagi.tv/playlist/amg00453-reuters-reuters-rakutenuk/playlist.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@Reuters/streams"
+  },
+  {
+    "id": "nbc-news",
+    "number": 59,
+    "name": "NBC News NOW",
+    "group": "News",
+    "description": "US newscasts and live breaking coverage",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@NBCNews/live"
+  },
+  {
+    "id": "moviesphere",
+    "number": 60,
+    "name": "MovieSphere",
+    "group": "Movies",
+    "description": "Feature films from the Lionsgate library",
+    "streams": [
+      "https://amg00353-lionsgatestudio-moviesphere-xumo-zh5u0.amagi.tv/playlist.m3u8",
+      "https://moviesphereuk-samsunguk.amagi.tv/playlist.m3u8",
+      "https://amg00353-lionsgatefilmsi-moviesphereaus-samsungau-7qzhf.amagi.tv/playlist/amg00353-lionsgatefilmsi-moviesphereaus-samsungau/playlist.m3u8"
+    ]
+  },
+  {
+    "id": "viva-films",
+    "number": 61,
+    "name": "VIVA Films",
+    "group": "Movies",
+    "description": "Filipino features, comedy classics and movie clips",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@VivaFilms/videos"
+  },
+  {
+    "id": "regal",
+    "number": 62,
+    "name": "Regal Entertainment",
+    "group": "Movies",
+    "description": "Filipino family films, romances and comedies",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@RegalEntertainmentInc/videos"
+  },
+  {
+    "id": "great-movies",
+    "number": 63,
+    "name": "GREAT! movies",
+    "group": "Movies",
+    "description": "English-language dramas, thrillers and romance",
+    "streams": [
+      "https://amg01753-narrativeentert-greatmovies-samsunguk-7z6eh.amagi.tv/playlist/amg01753-narrativeentert-greatmovies-samsunguk/playlist.m3u8"
+    ]
+  },
+  {
+    "id": "artflix",
+    "number": 64,
+    "name": "ARTFLIX Movie Classics",
+    "group": "Movies",
+    "description": "Classic films from the golden age of cinema",
+    "streams": [
+      "https://amogonetworx-artflix-1-nl.samsung.wurl.tv/playlist.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@ARTFLIXMovieClassics/videos"
+  },
+  {
+    "id": "grjngo",
+    "number": 65,
+    "name": "Grjngo Western Movies",
+    "group": "Movies",
+    "description": "Classic Westerns, frontier adventures and cowboy films",
+    "streams": [
+      "https://amogonetworx-grjngo-3-dk.samsung.wurl.tv/playlist.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@GrjngoWesternMovies/videos"
+  },
+  {
+    "id": "amc-thrillers",
+    "number": 66,
+    "name": "AMC Thrillers",
+    "group": "Movies",
+    "description": "Suspense movies and action thrillers from AMC",
+    "streams": [
+      "https://amc-rushbyamc-1-us.vizio.wurl.tv/playlist.m3u8"
+    ]
+  },
+  {
+    "id": "one-sports",
+    "number": 40,
+    "name": "One Sports",
+    "group": "Sports",
+    "description": "PBA, volleyball and Philippine sports coverage",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@OneSportsPHL/streams"
+  },
+  {
+    "id": "nba",
+    "number": 41,
+    "name": "NBA",
+    "group": "Sports",
+    "description": "Highlights, classic games and live specials, not all games",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@NBA/streams"
+  },
+  {
+    "id": "fifa",
+    "number": 42,
+    "name": "FIFA+",
+    "group": "Sports",
+    "description": "Football stories, historic matches and highlights",
+    "streams": [
+      "https://95cedebd.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/Vml6aW9fRklGQVBsdXNFbmdsaXNoX0hMUw/playlist.m3u8",
+      "https://d2w9q46ikgrcwx.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-of5cbk3sav3w5/v1/sysdata_s_p_a_fifa_7/samsungheadend_us/latest/main/hls/playlist.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@FIFA/streams"
+  },
+  {
+    "id": "bein-xtra",
+    "number": 43,
+    "name": "beIN SPORTS XTRA",
+    "group": "Sports",
+    "description": "Football, combat sports and international highlights",
+    "streams": [
+      "https://bein-xtra-bein.amagi.tv/playlist.m3u8"
+    ]
+  },
+  {
+    "id": "pga-tour",
+    "number": 44,
+    "name": "PGA TOUR",
+    "group": "Sports",
+    "description": "Tour golf, classic rounds and tournament highlights",
+    "streams": [
+      "https://d11k1mnrgfposz.cloudfront.net/playlist.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@PGATOUR/streams"
+  },
+  {
+    "id": "fiba",
+    "number": 45,
+    "name": "FIBA Basketball",
+    "group": "Sports",
+    "description": "International basketball, live events and full replays",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@FIBA/streams"
+  },
+  {
+    "id": "one-championship",
+    "number": 46,
+    "name": "ONE Championship",
+    "group": "Sports",
+    "description": "Muay Thai, MMA and kickboxing events and replays",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@ONEChampionship/streams"
+  },
+  {
+    "id": "fubo",
+    "number": 47,
+    "name": "Fubo Sports",
+    "group": "Sports",
+    "description": "Combat sports, highlights and original sports shows",
+    "streams": [
+      "https://dnf08l6u6uxnz.cloudfront.net/master.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@FUBOSPORTS/videos"
+  },
+  {
+    "id": "red-bull",
+    "number": 73,
+    "name": "Red Bull TV",
+    "group": "Sports",
+    "description": "Action sports, outdoor adventures and competitions",
+    "streams": [
+      "https://3ea22335.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmFrdXRlblRWLWdiX1JlZEJ1bGxUVl9ITFM/playlist.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@RedBull/streams"
+  },
+  {
+    "id": "mr-bean",
+    "number": 30,
+    "name": "Mr Bean",
+    "group": "Entertainment",
+    "description": "Classic comedy and animated episodes from Mr Bean",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@MrBean/live"
+  },
+  {
+    "id": "game-show",
+    "number": 31,
+    "name": "Game Show Central",
+    "group": "Entertainment",
+    "description": "Quiz competitions, games and family challenges",
+    "streams": [
+      "https://d56be438.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/Vml6aW9fR2FtZVNob3dDZW50cmFsX0hMUw/playlist.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@GameShowNetwork/videos"
+  },
+  {
+    "id": "asiancrush",
+    "number": 32,
+    "name": "AsianCrush",
+    "group": "Entertainment",
+    "description": "Asian dramas, films and comedy series",
+    "streams": [
+      "https://linear-900.frequency.stream/dist/cineverse/900/hls/master/playlist.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@AsianCrush/videos"
+  },
+  {
+    "id": "metv",
+    "number": 33,
+    "name": "MeTV",
+    "group": "Entertainment",
+    "description": "Vintage American comedy and drama series",
+    "streams": [
+      "https://sr-live-weigel1.akamaized.net/out/v1/ec1a82ca1e6b438daf35445bfbec9ad8/index_5.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@meTVnetwork/videos"
+  },
+  {
+    "id": "top-gear",
+    "number": 34,
+    "name": "Top Gear",
+    "group": "Entertainment",
+    "description": "Car reviews, motoring challenges and road trips",
+    "streams": [
+      "https://amg00793-amg00793c5-vizio-us-2666.playouts.now.amagi.tv/playlist/amg00793-bbcstudios-bbctopgear8minother-vizious/playlist.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@topgear/videos"
+  },
+  {
+    "id": "cartoon-network",
+    "number": 80,
+    "name": "Cartoon Network Asia HD",
+    "group": "Cartoons",
+    "description": "Animated adventures and comedy, plus official clips",
+    "streams": [
+      "https://cdn4.skygo.mn/live/disk1/Cartoon_Network/HLSv3-FTA/Cartoon_Network.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@CartoonNetworkAsia/videos"
+  },
+  {
+    "id": "wb-kids",
+    "number": 81,
+    "name": "WB Kids",
+    "group": "Cartoons",
+    "description": "Tom and Jerry, Looney Tunes and other Warner cartoons",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@WBKids/live"
+  },
+  {
+    "id": "disney-jr",
+    "number": 82,
+    "name": "Disney Jr.",
+    "group": "Cartoons",
+    "description": "Preschool stories and Disney character marathons",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@DisneyJr/live"
+  },
+  {
+    "id": "disney-channel",
+    "number": 83,
+    "name": "Disney Channel",
+    "group": "Cartoons",
+    "description": "Disney series, family movies and themed marathons",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@DisneyChannel/live"
+  },
+  {
+    "id": "metv-toons",
+    "number": 84,
+    "name": "MeTV Toons",
+    "group": "Cartoons",
+    "description": "Classic TV cartoons and theatrical animation",
+    "streams": [
+      "https://sr-live-weigel1.akamaized.net/out/v1/0d1dbf29e64e47bc991796cc24fbeb97/index_2.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@MeTVToons/videos"
+  },
+  {
+    "id": "retrocrush",
+    "number": 85,
+    "name": "RetroCrush",
+    "group": "Cartoons",
+    "description": "Classic Japanese anime series and films",
+    "streams": [
+      "https://linear-899.frequency.stream/dist/cineverse/899/hls/master/playlist.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@retrocrush/videos"
+  },
+  {
+    "id": "kartoon",
+    "number": 86,
+    "name": "Kartoon Channel!",
+    "group": "Cartoons",
+    "description": "Animated family adventures and educational stories",
+    "streams": [
+      "https://lightning-fnf-samsungaus.amagi.tv/playlist.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@KartoonChannel/videos"
+  },
+  {
+    "id": "cartoonito",
+    "number": 87,
+    "name": "Cartoonito Asia",
+    "group": "Cartoons",
+    "description": "Preschool cartoons, stories and learning through play",
+    "streams": [
+      "https://cdn4.skygo.mn/live/disk1/Boomerang/HLSv3-FTA/Boomerang.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@Cartoonito/live"
+  },
+  {
+    "id": "nickelodeon",
+    "number": 88,
+    "name": "Nickelodeon",
+    "group": "Cartoons",
+    "description": "Cartoon episodes, comedy clips and family shows",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@Nickelodeon/videos"
+  },
+  {
+    "id": "nick-jr",
+    "number": 89,
+    "name": "Nick Jr.",
+    "group": "Cartoons",
+    "description": "Preschool adventures and themed episode marathons",
+    "streams": [],
+    "youtube": "https://www.youtube.com/@NickJr/live"
+  },
+  {
+    "id": "moonbug",
+    "number": 90,
+    "name": "Moonbug Kids",
+    "group": "Cartoons",
+    "description": "Animated adventures and learning for preschoolers",
+    "streams": [
+      "https://mumbai-edge.smartplaytv.in/Moonbug/index.m3u8",
+      "https://tvsen6.aynaott.com/MoonbugKids/index.m3u8"
+    ]
+  },
+  {
+    "id": "pbs-kids",
+    "number": 91,
+    "name": "PBS KIDS",
+    "group": "Cartoons",
+    "description": "Educational cartoons, science and reading for kids",
+    "streams": [
+      "https://livestream.pbskids.org/out/v1/14507d931bbe48a69287e4850e53443c/est.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@PBSKids/live"
+  },
+  {
     "id": "living-asia",
     "number": 70,
     "name": "Living Asia",
-    "group": "Explore",
+    "group": "Documentaries",
     "description": "Travel, food and culture in the Philippines and across Asia",
     "streams": [
       "https://cdn.vegasplus.us/vegas/lac/playlist.m3u8"
-    ]
+    ],
+    "youtube": "https://www.youtube.com/@LivingAsiaChannel/videos"
   },
   {
     "id": "wildearth",
     "number": 71,
     "name": "WildEarth",
-    "group": "Explore",
+    "group": "Documentaries",
     "description": "Wildlife and safari experiences from Africa",
     "streams": [
       "https://dqga3jatxofgx.cloudfront.net/WildEarth.m3u8"
@@ -203,20 +613,53 @@
     "id": "cgtn-doc",
     "number": 72,
     "name": "CGTN Documentary",
-    "group": "Explore",
+    "group": "Documentaries",
     "description": "Documentaries on nature, science and society",
     "streams": [
       "https://amg00405-rakutentv-cgtndocumentary-rakuten-0ql8j.amagi.tv/master.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@CGTNDocumentary/videos"
+  },
+  {
+    "id": "bbc-earth",
+    "number": 74,
+    "name": "BBC Earth",
+    "group": "Documentaries",
+    "description": "Wildlife and the natural world from BBC Studios",
+    "streams": [
+      "https://amg00793-amg00793c6-vizio-us-2670.playouts.now.amagi.tv/playlist/amg00793-bbcstudios-bbcearthaall-vizious/playlist.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@BBCearth/videos"
+  },
+  {
+    "id": "history-hit",
+    "number": 75,
+    "name": "History Hit",
+    "group": "Documentaries",
+    "description": "Archaeology, historical turning points and lost empires",
+    "streams": [
+      "https://lds-timeline-rakuten.amagi.tv/playlist.m3u8"
+    ],
+    "youtube": "https://www.youtube.com/@HistoryHit/videos"
+  },
+  {
+    "id": "curiosity",
+    "number": 76,
+    "name": "Curiosity Now",
+    "group": "Documentaries",
+    "description": "Science, technology and history documentaries",
+    "streams": [
+      "https://eafbca58.wurl.com/master/319dc4325e352117ff2ba16d22f2fb8968990c39/U2VsZWN0VFZfQ3VyaW9zaXR5Tk9XVVNfSExT/playlist.m3u8"
     ]
   },
   {
-    "id": "red-bull",
-    "number": 73,
-    "name": "Red Bull TV",
-    "group": "Explore",
-    "description": "Action sports, outdoor adventures and competitions",
+    "id": "journy",
+    "number": 77,
+    "name": "Journy",
+    "group": "Documentaries",
+    "description": "Travel films about local food, people and places",
     "streams": [
-      "https://3ea22335.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmFrdXRlblRWLWdiX1JlZEJ1bGxUVl9ITFM/playlist.m3u8"
+      "https://d3s3a5c7f101eb.cloudfront.net/playlist.m3u8"
     ]
   }
 ]
