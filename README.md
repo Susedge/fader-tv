@@ -16,6 +16,8 @@ A small, remote-first Android TV app for a Philippine household. The same APK ru
 
 Fader opens straight into full-screen TV. It starts with the last working direct station, then a saved direct favorite or CLTV36 when no previous station is available. The channel banner disappears after three seconds. Video keeps its original proportions; some broadcasts include their own black bars.
 
+![Channel-change controls while tuning](docs/banner.png)
+
 | Remote | What happens |
 | --- | --- |
 | **Up / Down** or **CH+ / CH−** | Switch live broadcasts, skipping recently failed stations |
@@ -30,7 +32,11 @@ Fader opens straight into full-screen TV. It starts with the last working direct
 | **Page + / −** | Jump six rows at a time |
 | **Menu** | Open or close the channel guide |
 
+The guide highlights the station you’re browsing. The equalizer marks the station playing behind it. Hold **OK** until the ring around the star fills to save or remove a favorite. With a pointer remote you can also click the station rows, group arrows, Watch, Favorite and Back controls directly. Clicking outside the guide dismisses it.
+
 The floating glass guide closes after 20 seconds of inactivity. The picture stays full size behind it. A small, blurred sample of the app's own video surface colors the controls on supported TVs. Samples stay in memory, are never saved or uploaded, and stop updating when the controls disappear.
+
+The guide uses [locally packaged station artwork](docs/station-art.md) with a small in-memory cache and text fallbacks for custom stations. Its [Manrope font](app/src/main/assets/fonts/OFL.txt) is the Latin variable subset from Fontsource 6.0.0, packaged as TrueType under the SIL Open Font License. Devices without variable font support use system typefaces. No additional network requests are made for logos or fonts.
 
 ## TV-only lineup
 

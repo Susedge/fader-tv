@@ -20,7 +20,7 @@ import ph.fader.tv.StreamHealth.Result;
 /** A hint, not a playback gate. Inspect only the top-level HLS or DASH manifest prefix. */
 final class ManifestProbe {
     static final int MAX_BYTES = 4096;
-    static final String USER_AGENT = "FaderTV/1.4 (Android TV)";
+    static final String USER_AGENT = "FaderTV/1.5 (Android TV)";
 
     static Result check(String source) {
         HttpURLConnection connection = null;

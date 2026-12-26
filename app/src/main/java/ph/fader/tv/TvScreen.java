@@ -1,71 +1,153 @@
 package ph.fader.tv;
 
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.Path;
+import android.graphics.RadialGradient;
+import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.os.Build;
+import android.view.MotionEvent;
 import android.view.SurfaceView;
 import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.animation.DecelerateInterpolator;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
-/** Transparent controls over one full-screen decoder surface. */
+import ph.fader.tv.TvGlyphs.Icon;
+import static ph.fader.tv.GuideLayout.*;
+
+/** One transparent UI layer: no playback controls survive after the banner times out. */
 @SuppressLint("ViewConstructor")
 final class TvScreen extends View {
+    interface Actions { void activate(int target); }
     enum State { LOADING, RETRYING, PLAYING, FAILED }
-    private static final int INK = 0xff0b2029, WHITE = 0xfff9fbff,
-            PEARL = 0xffd2ddeb, MINT = 0xff9ef1dd, GOLD = 0xffffd28e;
-    private static final Typeface NORMAL = Typeface.create("sans-serif", Typeface.NORMAL);
-    private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
-    private static final Typeface BOLD = Typeface.create("sans-serif", Typeface.BOLD);
-    private static final int[] COLORS = {0xff1b5474,0xff574381,0xff135953,0xff683c64,
-            0xff2f477c,0xff7f422b,0xff245644,0xff7a3548};
 
+    private static final int INK = 0xff081c20, WHITE = 0xfffafcff, MUTED = 0xffc3cdda,
+            MINT = 0xff7ff4ce, GOLD = 0xffffcf77, LIGHT = 0xffe5ebf4;
     private final LiveDial dial;
     private final Lineup lineup;
     private final LiveDial.Health health;
+    private final Actions actions;
     private final GlassBackdrop backdrop;
+    private final TvGlyphs icons = new TvGlyphs();
     private final BayArt art = new BayArt();
+    private final StationMarks marks;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
-    private final Path path = new Path();
-    private final SimpleDateFormat clock = new SimpleDateFormat("h:mm a", Locale.ENGLISH);
+    private final RectF arc = new RectF();
+    private final Typeface medium, strong, heavy;
     private final Date now = new Date();
+    private final SimpleDateFormat clock = new SimpleDateFormat("h:mm", Locale.ENGLISH);
+    private final SimpleDateFormat meridiem = new SimpleDateFormat("a", Locale.ENGLISH);
+    private String clockText, amPm;
+    private long clockMinute = -1;
 
-    // All gradients are created once, not once per key press or per video frame.
-    private final Shader tint = new LinearGradient(30, 16, 350, 523,
-            new int[]{0xb414283a,0xb9111e31,0xc40c1423,0xb11b273c},
-            new float[]{0,.36f,.72f,1}, Shader.TileMode.CLAMP);
-    private final Shader rim = new LinearGradient(20, 8, 380, 517,
-            new int[]{0xc8ebffff,0x48d8e4fc,0x29e4ffff,0x76b5dbff},
-            new float[]{0,.25f,.71f,1}, Shader.TileMode.CLAMP);
-    private final Shader glint = new LinearGradient(40, 20, 190, 258,
-            0x1ec8f8ff,0x00ffffff,Shader.TileMode.CLAMP);
-    private final Shader selection = new LinearGradient(40,0,399,0,
-            new int[]{0xffe1fff9,0xffd6f5f0,0xffbbeae7},null,Shader.TileMode.CLAMP);
-    private final Shader banner = new LinearGradient(30,410,760,523,
-            new int[]{0xd7102734,0xcb0c1729,0xb81c2e42},null,Shader.TileMode.CLAMP);
-    private float scale, xOffset, yOffset;
+    // Reused material layers. The dark face supports white lettering even against a white scene.
+    private final Shader panel = linear(24,20,409,522,0xd00d1824,0xca0e1220,0xe0070d18);
+    private final Shader light = new RadialGradient(40,5,330,0x30379892,0x00379892,Shader.TileMode.CLAMP);
+    private final Shader rim = linear(25,15,289,530,0x6ef2ffff,0x24d5e9ff,0x35badaff);
+    private final Shader onAir = linear(40,419,900,515,0xe10a1822,0xc6081220,0xe207101b);
+    private final Shader active = linear(39,0,409,34,0xfff9fffe,0xffe5fbf6,0xffc7f4ec);
+    private final Shader accent = linear(45,455,142,500,0xffa0ffdf,0xff72f3d1,0xff54e2c3);
+    private final Shader controls = linear(0,455,0,502,0x33e3f3ff,0x23c6daee,0x1dabc6e6);
+    private final Shader chip = linear(0,0,0,56,0xff223443,0xff131f30,0xff101927);
+    private final Shader dim = new LinearGradient(0,0,680,0,0x4202050b,0x0002050b,Shader.TileMode.CLAMP);
+
+    private final ValueAnimator reveal = ValueAnimator.ofFloat(0, 1);
+    private final ValueAnimator feedback = ValueAnimator.ofFloat(1, 0);
+    private final ValueAnimator hold = ValueAnimator.ofFloat(0, 1);
+    private float scale, xOffset, yOffset, entering = 1, pulse, holdProgress;
+    private int pressed = NONE, hovered = NONE, feedbackTarget = NONE;
+    private boolean holding;
     boolean guide, offline, showInfo;
     State state = State.LOADING;
     String numeric = "", notice = "";
 
-    TvScreen(Context context, LiveDial dial, LiveDial.Health health, SurfaceView video) {
+    TvScreen(Context context, LiveDial dial, LiveDial.Health health, SurfaceView video, Actions actions) {
         super(context);
         this.dial = dial;
         this.lineup = dial.guide;
         this.health = health;
-        backdrop = new GlassBackdrop(video,this);
+        this.actions = actions;
+        medium = font(540, "sans-serif-medium");
+        strong = font(675, "sans-serif-medium");
+        heavy = font(800, "sans-serif");
+        marks = new StationMarks(context.getAssets(), heavy);
+        backdrop = new GlassBackdrop(video, this);
+        reveal.setDuration(185);
+        reveal.setInterpolator(new DecelerateInterpolator(1.6f));
+        reveal.addUpdateListener(a -> { entering = (float) a.getAnimatedValue(); invalidate(); });
+        feedback.setDuration(145);
+        feedback.setInterpolator(new DecelerateInterpolator());
+        feedback.addUpdateListener(a -> { pulse = (float) a.getAnimatedValue(); invalidate(); });
+        hold.setDuration(ViewConfiguration.getLongPressTimeout());
+        hold.setInterpolator(null);
+        hold.addUpdateListener(a -> { holdProgress = (float) a.getAnimatedValue(); invalidate(); });
         setFocusable(true);
+        setClickable(true);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
-    void clearGlass() { backdrop.show(false); }
+    private Typeface font(int weight, String fallback) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            try {
+                Typeface face = new Typeface.Builder(getContext().getAssets(), "fonts/manrope.ttf")
+                        .setFontVariationSettings("'wght' " + weight).build();
+                if (face != null) return face;
+            } catch (RuntimeException ignored) {
+                // Some vendor builds cannot interpret variable font axes.
+            }
+        }
+        return Typeface.create(fallback, weight > 700 ? Typeface.BOLD : Typeface.NORMAL);
+    }
+
+    private static Shader linear(float x, float y, float x2, float y2, int a, int b, int d) {
+        return new LinearGradient(x,y,x2,y2,new int[]{a,b,d},null,Shader.TileMode.CLAMP);
+    }
+
+    void enter() {
+        endHold();
+        hovered = pressed = NONE;
+        feedback.cancel();
+        pulse = 0;
+        reveal.start();
+    }
+
+    void hint(int target) {
+        feedbackTarget = target;
+        feedback.start();
+    }
+
+    void startHold() {
+        if (!guide || lineup.current() == null || !numeric.isEmpty()) return;
+        holding = true;
+        hold.start();
+    }
+
+    void endHold() {
+        if (!holding) return;
+        holding = false;
+        hold.cancel();
+        holdProgress = 0;
+        invalidate();
+    }
+
+    void clearGlass() {
+        backdrop.show(false);
+        reveal.cancel();
+        feedback.cancel();
+        endHold();
+        entering = 1;
+        pulse = 0;
+        hovered = pressed = NONE;
+    }
 
     @Override protected void onDetachedFromWindow() {
         clearGlass();
@@ -78,8 +160,10 @@ final class TvScreen extends View {
         if (ch == null) label += "No channels in this group. Back returns to TV.";
         else {
             label += "Channel " + ch.number + ". " + ch.name + ". ";
-            label += guide ? ch.description + ". OK to watch. Back to return to TV."
-                    : "Up or down changes channel. OK opens the guide.";
+            if (guide) {
+                label += ch.description + (lineup.favorites.contains(ch.id) ? ". Favorite." : ".");
+                label += " OK to watch. Hold OK to change favorite. Back to return to TV.";
+            } else label += "Up or down changes channel. OK opens the guide.";
         }
         setContentDescription(label);
         if (isShown()) announceForAccessibility(label);
@@ -91,12 +175,61 @@ final class TvScreen extends View {
         yOffset = (h - 540 * scale) / 2;
     }
 
+    private int target(MotionEvent event) {
+        float x = (event.getX() - xOffset) / scale, y = (event.getY() - yOffset) / scale;
+        return guide ? hit(x, y, lineup.index, lineup.visible.size())
+                : bannerHit(x, y, showInfo || state != State.PLAYING);
+    }
+
+    @Override public boolean onHoverEvent(MotionEvent event) {
+        // Only preview the pointer target. Never move focus or change channels on hover.
+        int next = event.getActionMasked() == MotionEvent.ACTION_HOVER_EXIT ? NONE : target(event);
+        if (next != hovered) {
+            hovered = next;
+            invalidate();
+        }
+        return super.onHoverEvent(event);
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent event) {
+        if (scale <= 0) return false;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                pressed = target(event);
+                invalidate();
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (pressed != target(event)) { pressed = NONE; invalidate(); }
+                return true;
+            case MotionEvent.ACTION_UP:
+                if (pressed != NONE && pressed == target(event)) return performClick();
+                // A canceled press must not activate a different row.
+                pressed = NONE;
+                invalidate();
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                pressed = NONE;
+                invalidate();
+                return true;
+            default: return true;
+        }
+    }
+
+    @Override public boolean performClick() {
+        super.performClick();
+        int action = pressed == NONE ? (guide ? WATCH : SHOW) : pressed;
+        pressed = NONE;
+        actions.activate(action);
+        invalidate();
+        return true;
+    }
+
     @Override protected void onDraw(Canvas c) {
         boolean playing = state == State.PLAYING;
         backdrop.show(playing && (guide || showInfo) && getWindowVisibility() == VISIBLE);
         if (scale <= 0 || (!guide && playing && !showInfo && numeric.isEmpty() && notice.isEmpty())) return;
         c.save();
-        c.translate(xOffset, yOffset);
+        c.translate(xOffset,yOffset);
         c.scale(scale,scale);
         if (!playing) {
             c.save();
@@ -105,252 +238,287 @@ final class TvScreen extends View {
             c.restore();
             c.drawColor(0x54081422);
         }
-        if (guide) drawGuide(c);
-        else if (showInfo || !playing) drawBanner(c,dial.station());
+        if (guide) {
+            c.save();
+            c.translate((entering - 1) * 23, 0);
+            drawGuide(c);
+            c.restore();
+        } else if (showInfo || !playing) {
+            c.save();
+            c.translate(0, 14 * (1 - entering));
+            drawBanner(c,dial.station());
+            c.restore();
+        }
         if (!numeric.isEmpty()) {
-            glass(c,805,27,925,77,18,banner);
-            text(c,"CH  " + numeric,865,60,22,WHITE,BOLD,true);
+            glass(c,804,28,925,76,24,onAir);
+            text(c,"CH",841,52,13,MINT,heavy,true);
+            text(c,numeric,883,52,23,WHITE,heavy,true);
         }
-        if (!notice.isEmpty()) {
-            float half = width(notice,17,MEDIUM)/2+24;
-            glass(c,480-half,33,480+half,82,20,banner);
-            text(c,notice,480,64,17,WHITE,MEDIUM,true);
-        }
+        if (!notice.isEmpty()) drawNotice(c);
         c.restore();
     }
 
+    private void drawNotice(Canvas c) {
+        boolean saved = notice.equals("Added to favorites"), removed = notice.equals("Removed from favorites");
+        float w = width(notice,16,strong) + 78;
+        float cx = guide ? 685 : 480;
+        float left = Math.min(cx - w/2, 926 - w);
+        glass(c,left,33,left+w,83,25,onAir);
+        icons.draw(c,saved || removed ? Icon.STAR : Icon.ALERT,left+27,58,20,
+                saved ? GOLD : removed ? LIGHT : MINT,saved);
+        text(c,notice,left+48,58,16,WHITE,strong,false);
+    }
+
     private void glass(Canvas c, float l, float t, float r, float b, float radius, Shader fill) {
-        // A thin light-catching rim and layered dark tint remain legible on a bright broadcast.
-        for (int i=4;i>0;i--) {
-            float spread=i*1.65f;
-            rect(c,l-spread,t+3-spread,r+spread,b+3+spread,radius+spread,0x0b000612);
+        for (int i=4; i>0; i--) {
+            float d = i*1.9f;
+            rect(c,l-d,t+3-d,r+d,b+3+d,radius+d,0x0c000410);
         }
         backdrop.draw(c,l,t,r,b,radius,scale,xOffset,yOffset);
         gradient(c,l,t,r,b,radius,fill);
-        gradient(c,l,t,r,b,radius,glint);
+        if (fill == panel) gradient(c,l,t,r,b,radius,light);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(1);
+        paint.setStrokeWidth(.85f);
         gradient(c,l+.5f,t+.5f,r-.5f,b-.5f,radius,rim);
         paint.setStyle(Paint.Style.FILL);
     }
 
-    private void gradient(Canvas c, float l, float t, float r, float b, float radius, Shader shader) {
-        paint.setColor(WHITE);
+    private void drawGuide(Canvas c) {
+        gradient(c,-xOffset/scale,-yOffset/scale,680,540+yOffset/scale,0,dim);
+        glass(c,LEFT,TOP,RIGHT,BOTTOM,26,panel);
+        icons.brand(c,47,35,31);
+        text(c,"Fader",85,50,23,WHITE,heavy,false);
+        text(c,"TV",88+width("Fader",23,heavy),51,18,MINT,heavy,false);
+        drawTime(c);
+
+        int count = lineup.visible.size();
+        String title = lineup.group == 0 ? "All channels" : Lineup.GROUPS[lineup.group];
+        icons.draw(c,TvGlyphs.forGroup(lineup.group),60,97,22,MINT);
+        float fontSize = fit(title,22,163,heavy);
+        text(c,title,81,96,fontSize,WHITE,heavy,false);
+        if (count > 0) {
+            float x = 93 + width(title,fontSize,heavy);
+            String position = (lineup.index+1) + " / " + count;
+            text(c,position,x,98,fit(position,13,301-x,medium),MUTED,medium,false);
+        }
+        drawPager(c);
+
+        if (count == 0) {
+            icons.draw(c,Icon.STAR,226,240,46,MINT);
+            boolean favorites = lineup.group == Lineup.FAVORITES;
+            text(c,favorites ? "No favorites yet" : "No channels here",226,299,23,WHITE,heavy,true);
+            text(c,favorites ? "Hold OK on a channel to save it." : "Use left or right to switch groups.",
+                    226,333,16,MUTED,medium,true);
+        } else {
+            int first = first(lineup.index,count);
+            for (int i=first; i<Math.min(count,first+Lineup.PAGE_SIZE); i++) {
+                drawRow(c,lineup.visible.get(i),rowY(i-first),i);
+            }
+            if (count > Lineup.PAGE_SIZE) {
+                float top = LIST_TOP+6, total = PITCH*Lineup.PAGE_SIZE-15;
+                float thumb = Math.max(22,total*Lineup.PAGE_SIZE/count);
+                float y = top+(total-thumb)*first/(count-Lineup.PAGE_SIZE);
+                rect(c,415,top,417.5f,top+total,2,0x1affffff);
+                rect(c,415,y,417.5f,y+thumb,2,0x8edadfe7);
+            }
+        }
+        rect(c,46,443,406,444,0,0x26ffffff);
+        footer(c,lineup.current());
+    }
+
+    private void drawTime(Canvas c) {
+        if (offline) {
+            text(c,"Offline",402-width("Offline",15,strong),50,15,GOLD,strong,false);
+            return;
+        }
+        long ms = System.currentTimeMillis();
+        if (clockMinute != ms / 60000) {
+            clockMinute = ms / 60000;
+            now.setTime(ms);
+            clockText = clock.format(now);
+            amPm = meridiem.format(now);
+        }
+        float suffix = 402-width(amPm,11.5f,heavy);
+        text(c,clockText,suffix-4-width(clockText,16,strong),50,16,WHITE,strong,false);
+        text(c,amPm,suffix,51,11.5f,MUTED,heavy,false);
+    }
+
+    private void drawPager(Canvas c) {
+        rect(c,308,78,408,116,19,0x32ffffff);
+        rect(c,309,79,407,115,18,0xc60c1522);
+        rect(c,357.5f,87,358.5f,107,.5f,0x38ffffff);
+        arrow(c,PREVIOUS,333,97,Icon.LEFT);
+        arrow(c,NEXT,383,97,Icon.RIGHT);
+    }
+
+    private void arrow(Canvas c, int target, float x, float y, Icon icon) {
+        float amount = feedback(target);
+        if (amount > 0) circle(c,x,y,16,alpha(MINT,amount*.32f));
+        icons.draw(c,icon,x,y,20-3*amount,amount>0 ? MINT : WHITE);
+    }
+
+    private void drawRow(Canvas c, Channel ch, float y, int position) {
+        boolean selected = position == lineup.index, saved = lineup.favorites.contains(ch.id);
+        boolean failed = health.unavailable(ch);
+        boolean playing = ch == dial.station() && state == State.PLAYING;
+        float cy = y + ROW_HEIGHT/2f;
+        float bump = selected && feedbackTarget == WATCH ? pulse : 0;
+        boolean pushed = pressed == position || (selected && holding);
+        if (selected) {
+            for (int i = 1; i <= 4; i++) {
+                float d = i * 1.6f;
+                rect(c,41-d,y-d,409+d,y+ROW_HEIGHT+d,15+d,0x089dffdf);
+            }
+            float pad = pushed ? 3 : 2*bump;
+            rect(c,41+pad,y+3,409-pad,y+ROW_HEIGHT+3,15,0x32000711);
+            gradient(c,41+pad,y+pad*.4f,409-pad,y+ROW_HEIGHT-pad*.4f,15,active);
+            outline(c,41.5f+pad,y+.5f+pad*.4f,408.5f-pad,y+ROW_HEIGHT-.5f-pad*.4f,14.5f,0xbfffffff);
+        } else if (pushed || hovered == position) {
+            rect(c,41,y,409,y+ROW_HEIGHT,15,pushed ? 0x42ffffff : 0x20ffffff);
+        }
+        text(c,ch.digits(),64,cy,15,selected ? 0xff365057 : MUTED,strong,true);
+        // A consistent dark plate gives both white and color station marks a quiet background.
+        c.save();
+        c.translate(86,cy-17.5f);
+        gradient(c,0,0,54,35,10,chip);
+        outline(c,.5f,.5f,53.5f,34.5f,9.5f,selected ? 0x33000000 : 0x27ffffff);
+        marks.draw(c,ch,27,17.5f,43,26);
+        c.restore();
+        boolean status = playing || failed || selected;
+        float end = status ? (saved ? 343 : 364) : (saved ? 362 : 394);
+        Typeface face = selected ? heavy : strong;
+        float fontSize = fit(ch.name,17.7f,end-152,face);
+        text(c,ch.name,152,cy,fontSize,selected ? INK : WHITE,face,false);
+        if (saved) icons.draw(c,Icon.STAR,status ? 354 : 383,cy,16,selected ? 0xff126551 : GOLD,true);
+        if (failed) {
+            icons.draw(c,Icon.ALERT,384,cy,20,selected ? INK : GOLD);
+        } else if (playing) {
+            icons.draw(c,Icon.SIGNAL,384,cy,19,selected ? 0xff076450 : MINT);
+        } else if (selected) {
+            circle(c,384,cy,12,0x17052e2f);
+            icons.draw(c,Icon.PLAY,384,cy,14,0xff10423d);
+        }
+    }
+
+    private void footer(Canvas c, Channel channel) {
+        boolean saved = channel != null && lineup.favorites.contains(channel.id);
+        boolean failed = channel != null && health.unavailable(channel);
+        float mid = FOOTER + BUTTON_HEIGHT/2f;
+        float inset = pressed == WATCH || holding ? 2 : hovered == WATCH ? -1 : 0;
+        gradient(c,ACTION_X+inset,FOOTER+inset,ACTION_END-inset,FOOTER+BUTTON_HEIGHT-inset,21,accent);
+        outline(c,ACTION_X+.5f+inset,FOOTER+.5f+inset,ACTION_END-.5f-inset,
+                FOOTER+BUTTON_HEIGHT-.5f-inset,20.5f,0x90ffffff);
+        okDisc(c,68,mid,INK,MINT);
+        text(c,channel == null ? "TV" : failed ? "Retry" : "Watch",89,mid,15.5f,INK,heavy,false);
+
+        if (channel != null) {
+            capsule(c,SAVE_X,SAVE_END,FAVORITE);
+            icons.draw(c,Icon.STAR,189,mid,21,saved ? GOLD : WHITE,saved);
+            if (holding) {
+                arc.set(174,mid-15,204,mid+15);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setStrokeWidth(2.3f);
+                paint.setColor(MINT);
+                c.drawArc(arc,-90,360*holdProgress,false,paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
+            text(c,saved ? "Unfavorite" : "Favorite",210,mid-7,14.5f,WHITE,heavy,false);
+            text(c,"Hold OK",210,mid+8.5f,11.8f,MUTED,strong,false);
+        }
+        capsule(c,CLOSE_X,CLOSE_END,BACK);
+        icons.draw(c,Icon.BACK,339,mid,19,WHITE);
+        text(c,"Back",355,mid,15,WHITE,strong,false);
+    }
+
+    private void capsule(Canvas c, float l, float r, int target) {
+        float amount = feedback(target), pad = amount*1.8f;
+        float top = FOOTER+pad, bottom = FOOTER+BUTTON_HEIGHT-pad;
+        gradient(c,l+pad,top,r-pad,bottom,21,controls);
+        outline(c,l+.5f+pad,top+.5f,r-.5f-pad,bottom-.5f,20.5f,0x3affffff);
+        if (amount>0) rect(c,l+pad,top,r-pad,bottom,21,alpha(MINT,.25f*amount));
+    }
+
+    private void okDisc(Canvas c, float x, float y, int bg, int fg) {
+        circle(c,x,y,13,bg);
+        text(c,"OK",x,y,11.3f,fg,heavy,true);
+    }
+
+    private void drawBanner(Canvas c, Channel ch) {
+        glass(c,38,414,922,507,26,onAir);
+        rect(c,55,430,139,491,16,0x92080e1a);
+        outline(c,55.5f,430.5f,138.5f,490.5f,16,0x2fffffff);
+        marks.draw(c,ch,97,460.5f,68,46);
+        boolean live = !offline && state == State.PLAYING;
+        String status = offline ? "Check Wi-Fi" : state == State.FAILED ? "Unavailable"
+                : state == State.RETRYING ? "Reconnecting…" : live ? "Live" : "Tuning in…";
+        int accentColor = offline || state == State.FAILED ? GOLD : MINT;
+        circle(c,166,443,4,accentColor);
+        text(c,status,178,443,14,accentColor,heavy,false);
+        float next = 194 + width(status,14,heavy);
+        rect(c,next,436,next+1,450,0,0x4fffffff);
+        text(c,"CH " + ch.digits() + "   ·   " + ch.group,next+15,443,14,LIGHT,strong,false);
+        text(c,ch.name,161,474,fit(ch.name,26,461,heavy),WHITE,heavy,false);
+
+        rect(c,650,440,752,481,21,0x25ffffff);
+        outline(c,650.5f,440.5f,751.5f,480.5f,20.5f,0x38ffffff);
+        rect(c,700.5f,449,701.5f,472,.5f,0x38ffffff);
+        arrow(c,CHANNEL_DOWN,676,460.5f,Icon.DOWN);
+        arrow(c,CHANNEL_UP,726,460.5f,Icon.UP);
+        rect(c,764,440,900,481,21,pressed==SHOW ? WHITE : MINT);
+        okDisc(c,790,460.5f,INK,MINT);
+        text(c,"Guide",813,460.5f,16,INK,heavy,false);
+    }
+
+    private float feedback(int target) {
+        if (pressed == target) return 1;
+        return Math.max(hovered == target ? .48f : 0, feedbackTarget == target ? pulse : 0);
+    }
+
+    private static int alpha(int color, float amount) {
+        return (color & 0xffffff) | (Math.round(255*amount) << 24);
+    }
+
+    private void gradient(Canvas c,float l,float t,float r,float b,float radius,Shader shader) {
+        paint.setColor(0xffffffff);
         paint.setShader(shader);
         c.drawRoundRect(l,t,r,b,radius,radius,paint);
         paint.setShader(null);
     }
 
-    private void outline(Canvas c, float l, float t, float r, float b, float radius, int color) {
+    private void outline(Canvas c,float l,float t,float r,float b,float radius,int color) {
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(.85f);
+        paint.setStrokeWidth(.95f);
         rect(c,l,t,r,b,radius,color);
         paint.setStyle(Paint.Style.FILL);
     }
 
-    private void drawBanner(Canvas c, Channel ch) {
-        glass(c,33,407,927,509,25,banner);
-        badge(c,ch,54,429,58);
-        String status = offline ? "Offline  ·  Check Wi-Fi" : state == State.FAILED ? "Not available"
-                : state == State.RETRYING ? "Reconnecting…" : state == State.LOADING ? "Tuning in…" : ch.group;
-        text(c,"CH " + ch.digits() + "    /    " + status,131,445,16,MINT,MEDIUM,false);
-        text(c,ch.name,130,481,fit(ch.name,28,547),WHITE,BOLD,false);
-        rect(c,695,428,696,488,.5f,0x33ffffff);
-        key(c,720,427,"↑ ↓","Channel");
-        key(c,720,461,"OK","Guide");
-    }
-
-    private void drawGuide(Canvas c) {
-        glass(c,25,20,412,520,27,tint);
-        // Compact tuning-fader mark, consistent with the launcher icon.
-        rect(c,49,42,85,68,7,MINT);
-        rect(c,55,48,57.5f,62,1,INK);
-        rect(c,59.5f,50,62,60,1,INK);
-        triangle(c,66,48,77,62,INK);
-        text(c,"Fader",95,64,24,WHITE,BOLD,false);
-        text(c,"TV",161,64,20,MINT,MEDIUM,false);
-        now.setTime(System.currentTimeMillis());
-        String time = offline ? "Offline" : clock.format(now);
-        text(c,time,388-width(time,16,MEDIUM),61,16,offline ? GOLD : PEARL,MEDIUM,false);
-        rect(c,49,84,388,85,0,0x35ffffff);
-        chevron(c,62,111,-1);
-        chevron(c,375,111,1);
-        String title = lineup.group == 0 ? "All channels" : Lineup.GROUPS[lineup.group];
-        text(c,title,218,118,21,WHITE,BOLD,true);
-
-        int count = lineup.visible.size(), rows = Lineup.PAGE_SIZE;
-        if (count == 0) {
-            star(c,218,237,25,MINT);
-            boolean favorites = lineup.group == Lineup.FAVORITES;
-            text(c,favorites ? "No favorites yet" : "No channels here",218,292,23,WHITE,BOLD,true);
-            text(c,favorites ? "Hold OK on a channel to save it." : "Press left or right to switch groups.",
-                    218,323,16,PEARL,NORMAL,true);
-        } else {
-            int first = Math.max(0,Math.min(lineup.index-2,count-rows));
-            for (int i=first; i<Math.min(count,first+rows); i++) {
-                drawRow(c,lineup.visible.get(i),136+(i-first)*49,i==lineup.index);
-            }
-            if (count>rows) {
-                rect(c,402,142,404.5f,421,1.25f,0x2fffffff);
-                float thumb = Math.max(18,279f*rows/count);
-                float top = 142+(279-thumb)*first/(count-rows);
-                rect(c,402,top,404.5f,top+thumb,1.25f,0xb0d9fcff);
-            }
-            String pos = (lineup.index+1) + " of " + count;
-            text(c,pos,388-width(pos,14,MEDIUM),453,14,PEARL,MEDIUM,false);
-            Channel selected = lineup.current();
-            String action = health.unavailable(selected) ? "Unavailable  ·  OK to retry" :
-                    lineup.favorites.contains(selected.id) ? "Hold OK to remove favorite" : "Hold OK to save a favorite";
-            text(c,action,49,453,14,PEARL,MEDIUM,false);
-        }
-        rect(c,49,466,388,467,0,0x35ffffff);
-        key(c,49,478,"OK",count==0 ? "TV" : "Watch");
-        key(c,162,478,"← →","Group");
-        key(c,286,478,"Back","TV");
-    }
-
-    private void chevron(Canvas c,float x,float y,int direction) {
-        circle(c,x,y,13,0x15ffffff);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setColor(MINT);
-        paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setStrokeWidth(2);
-        path.rewind();
-        path.moveTo(x-direction*2,y-4.5f);
-        path.lineTo(x+direction*2.5f,y);
-        path.lineTo(x-direction*2,y+4.5f);
-        c.drawPath(path,paint);
-        paint.setStyle(Paint.Style.FILL);
-    }
-
-    private void drawRow(Canvas c, Channel ch, float y, boolean selected) {
-        boolean saved = lineup.favorites.contains(ch.id);
-        boolean failed = health.unavailable(ch);
-        boolean live = ch==dial.station() && state==State.PLAYING;
-        if (selected) {
-            rect(c,39,y+2,397,y+48,14,0x38000816);
-            gradient(c,39,y,397,y+46,14,selection);
-            outline(c,39.5f,y+.5f,396.5f,y+45.5f,13,0xcaffffff);
-        }
-        int detail = selected ? 0xff28545b : PEARL;
-        text(c,ch.digits(),61,y+29,16,detail,MEDIUM,true);
-        badge(c,ch,83,y+7,32);
-        float room = (saved ? 337 : live || failed ? 359 : 384)-128;
-        text(c,ch.name,128,y+29.5f,fit(ch.name,18,room),selected ? INK : WHITE,BOLD,false);
-        if (saved) star(c,live || failed ? 349 : 375,y+23,9,selected ? INK : GOLD);
-        if (failed) {
-            circle(c,375,y+23,9,selected ? INK : GOLD);
-            text(c,"!",375,y+28,14,selected ? MINT : INK,BOLD,true);
-        } else if (live) {
-            for (int i=0;i<4;i++) {
-                float height = i==1 ? 18 : i==2 ? 12 : 7;
-                rect(c,366+i*5,y+23-height/2,369+i*5,y+23+height/2,2,selected ? INK : MINT);
-            }
-        }
-    }
-
-    private void key(Canvas c,float x,float y,String button,String label) {
-        float w = Math.max(33,width(button,13.5f,BOLD)+15);
-        rect(c,x,y,x+w,y+25,8,0x21ffffff);
-        outline(c,x+.5f,y+.5f,x+w-.5f,y+24.5f,7.5f,0x3fffffff);
-        text(c,button,x+w/2,y+17.5f,13.5f,WHITE,BOLD,true);
-        text(c,label,x+w+8,y+18,15,WHITE,MEDIUM,false);
-    }
-
-    private void badge(Canvas c,Channel ch,float x,float y,float size) {
-        String label;
-        int color;
-        switch (ch.id) {
-            case "inc-tv": label="INC"; color=0xff197348; break;
-            case "filamtv": label="FA"; color=0xffb73344; break;
-            case "tfc": label="TFC"; color=0xff264a87; break;
-            case "cinema-one": label="C1"; color=0xff744caf; break;
-            case "abante": label="AN"; color=0xffaf243c; break;
-            case "bnc": label="BNC"; color=0xff1b4d98; break;
-            case "inc-radio-tv": label="954"; color=0xff156049; break;
-            case "mux-juan": label="MJ"; color=0xff6853a3; break;
-            case "mux-sports": label="MS"; color=0xff36559e; break;
-            case "premier-sports-ph": label="PS"; color=0xff8d5209; break;
-            case "premier-sports-2-ph": label="PS2"; color=0xff754514; break;
-            case "tap-sports-ph": label="TAP"; color=0xffa42944; break;
-            case "cltv36": label="36"; color=0xff217145; break;
-            case "cctn47": label="47"; color=0xff83612b; break;
-            case "al-jazeera": label="AJ"; color=0xff97620a; break;
-            case "bbc-news": label="BBC"; color=0xffb51c31; break;
-            case "hbo-asia": label="HBO"; color=0xff171925; break;
-            case "cinemax-asia": label="MAX"; color=0xff8a4904; break;
-            case "dw": label="DW"; color=0xff1260af; break;
-            case "cna": label="cna"; color=0xffc41e27; break;
-            case "france24": label="24"; color=0xff03799c; break;
-            case "nhk-world": label="NHK"; color=0xffae213f; break;
-            case "abc-us": case "abc-network": label="abc"; color=0xff12151e; break;
-            case "abc-au": label="ABC"; color=0xff225382; break;
-            case "cartoon-network": label="CN"; color=0xff101016; break;
-            case "disney-jr": label="Jr"; color=0xffbb2c44; break;
-            case "disney-channel": label="DC"; color=0xff305ebb; break;
-            case "metv-toons": label="Me"; color=0xff996106; break;
-            case "nba": label="NBA"; color=0xff224e9a; break;
-            case "tom-jerry": label="TJ"; color=0xffb52245; break;
-            case "nickelodeon": label="N"; color=0xffaf4a0c; break;
-            case "nick-jr": label="Jr"; color=0xff00689a; break;
-            case "smni": label="SM"; color=0xff284d76; break;
-            case "bbc-earth": label="BBC"; color=0xff17624d; break;
-            default: label=ch.monogram; color=COLORS[Math.abs(ch.id.hashCode() % COLORS.length)];
-        }
-        rect(c,x,y,x+size,y+size,size*.29f,color);
-        outline(c,x+.45f,y+.45f,x+size-.45f,y+size-.45f,size*.28f,0x5ce1ecff);
-        float font=size*(label.length()>2 ? .35f : label.length()==2 ? .45f : .65f);
-        text(c,label,x+size/2,y+size/2+font*.35f,font,WHITE,BOLD,true);
-    }
-
-    private void rect(Canvas c, float l, float t, float r, float b, float radius, int color) {
+    private void rect(Canvas c,float l,float t,float r,float b,float radius,int color) {
         paint.setColor(color);
         c.drawRoundRect(l,t,r,b,radius,radius,paint);
     }
 
-    private void circle(Canvas c, float x, float y, float radius, int color) {
+    private void circle(Canvas c,float x,float y,float radius,int color) {
         paint.setColor(color);
         c.drawCircle(x,y,radius,paint);
     }
 
-    private void triangle(Canvas c, float l, float t, float r, float b, int color) {
-        path.rewind();
-        path.moveTo(l,t);
-        path.lineTo(r,(b+t)/2);
-        path.lineTo(l,b);
-        path.close();
-        paint.setColor(color);
-        c.drawPath(path,paint);
+    private float fit(String value,float maxSize,float room,Typeface face) {
+        return maxSize * Math.min(1, room / width(value,maxSize,face));
     }
 
-    private void star(Canvas c, float x, float y, float radius, int color) {
-        path.rewind();
-        for (int i=0;i<10;i++) {
-            double a = i*Math.PI/5;
-            float r = (i%2==0 ? radius : radius*.49f);
-            float dx = x+(float)Math.sin(a)*r, dy = y-(float)Math.cos(a)*r;
-            if (i==0) path.moveTo(dx,dy); else path.lineTo(dx,dy);
-        }
-        path.close();
-        paint.setColor(color);
-        c.drawPath(path,paint);
-    }
-
-    private float fit(String value, float maxSize, float room) {
-        return maxSize * Math.min(1, room / width(value,maxSize,BOLD));
-    }
-
-    private float width(String value, float size, Typeface face) {
+    private float width(String value,float size,Typeface face) {
         paint.setTypeface(face);
         paint.setTextSize(size);
         return paint.measureText(value);
     }
 
-    private void text(Canvas c, String value, float x, float y, float size, int color, Typeface face, boolean center) {
+    // Center each line optically on the cap height, independent of Android font metrics.
+    private void text(Canvas c,String value,float x,float y,float size,int color,Typeface face,boolean center) {
         paint.setColor(color);
         paint.setTypeface(face);
         paint.setTextSize(size);
         paint.setTextAlign(center ? Paint.Align.CENTER : Paint.Align.LEFT);
-        c.drawText(value,x,y,paint);
+        c.drawText(value,x,y+size*.35f,paint);
     }
 }

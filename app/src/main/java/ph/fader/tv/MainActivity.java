@@ -24,6 +24,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import static ph.fader.tv.TvScreen.State;
+import static ph.fader.tv.GuideLayout.*;
 
 public final class MainActivity extends Activity implements LivePlayer.Listener {
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -57,7 +58,7 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         surface = new SurfaceView(this);
-        screen = new TvScreen(this, dial, this::unavailable, surface);
+        screen = new TvScreen(this, dial, this::unavailable, surface, this::activate);
         root.addView(surface, new FrameLayout.LayoutParams(1, 1));
         root.addView(screen, new FrameLayout.LayoutParams(-1, -1));
         screen.addOnLayoutChangeListener((v,l,t,r,b,oldL,oldT,oldR,oldB) -> fitPicture());
@@ -206,6 +207,7 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
     }
 
     private void showInfo() {
+        if (!screen.showInfo) screen.enter();
         screen.showInfo = true;
         ui.removeCallbacks(endInfo);
         ui.postDelayed(endInfo, 3000);
@@ -218,7 +220,10 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
     }
 
     private void showGuide() {
-        if (!screen.guide) dial.restore();
+        if (!screen.guide) {
+            dial.restore();
+            screen.enter();
+        }
         screen.guide = true;
         screen.showInfo = false;
         resetGuideTimer();
@@ -234,10 +239,40 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
         screen.invalidate();
     }
 
-    private void browse() {
+    private void browse(int control) {
         resetGuideTimer();
+        screen.hint(control);
         screen.describeSelection();
         screen.invalidate();
+    }
+
+    private void group(int direction) {
+        lineup.changeGroup(direction);
+        browse(direction > 0 ? NEXT : PREVIOUS);
+    }
+
+    /** Pointer remotes use the same actions as the D-pad, without fabricating key events. */
+    private void activate(int target) {
+        if (player == null) return;
+        cancelHold();
+        ui.removeCallbacks(enterNumber);
+        screen.numeric = "";
+        if (exitArmed) endNotice.run();
+        if (screen.guide) resetGuideTimer();
+        switch (target) {
+            case PREVIOUS: group(-1); break;
+            case NEXT: group(1); break;
+            case WATCH: select(); break;
+            case FAVORITE: toggleFavorite(); break;
+            case SHOW: showGuide(); break;
+            case BACK: if (screen.guide) closeGuide(); break;
+            case CHANNEL_UP: surf(1); break;
+            case CHANNEL_DOWN: surf(-1); break;
+            default:
+                if (screen.guide && target >= 0 && target < lineup.visible.size()) {
+                    watch(lineup.visible.get(target));
+                }
+        }
     }
 
     private void select() {
@@ -281,13 +316,14 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
 
     private void toggleFavorite() {
         centerHeld = true;
+        screen.endHold();
         Channel c = screen.guide ? lineup.current() : dial.station();
         if (c == null) return;
         if (!screen.guide) dial.restore();
         boolean added = lineup.toggleFavorite();
         prefs.edit().putStringSet("favorites",new HashSet<>(lineup.favorites)).apply();
         if (!screen.guide) dial.restore();
-        else browse();
+        else browse(FAVORITE);
         notice(added ? "Added to favorites" : "Removed from favorites");
     }
 
@@ -318,6 +354,7 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
 
     private void cancelHold() {
         ui.removeCallbacks(favorite);
+        screen.endHold();
         centerDown = centerHeld = false;
     }
 
@@ -332,6 +369,7 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
             if (down && event.getRepeatCount() == 0) {
                 centerDown = true;
                 centerHeld = false;
+                screen.startHold();
                 ui.postDelayed(favorite, ViewConfiguration.getLongPressTimeout());
             } else if (down && event.isLongPress() && centerDown && !centerHeld) {
                 ui.removeCallbacks(favorite);
@@ -362,7 +400,7 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
                 cancelHold();
                 if (!screen.guide) showGuide();
                 lineup.page(key == KeyEvent.KEYCODE_PAGE_DOWN ? 1 : -1);
-                browse();
+                browse(WATCH);
                 return true;
             case KeyEvent.KEYCODE_CHANNEL_UP:
             case KeyEvent.KEYCODE_CHANNEL_DOWN:
@@ -376,15 +414,14 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
                 if (!screen.guide) surf(up ? 1 : -1);
                 else {
                     lineup.move(up ? -1 : 1);
-                    browse();
+                    browse(WATCH);
                 }
                 return true;
             case KeyEvent.KEYCODE_DPAD_LEFT:
             case KeyEvent.KEYCODE_DPAD_RIGHT:
                 cancelHold();
                 if (screen.guide) {
-                    lineup.changeGroup(key == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1);
-                    browse();
+                    group(key == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1);
                 } else showGuide();
                 return true;
             case KeyEvent.KEYCODE_INFO:

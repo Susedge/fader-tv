@@ -63,7 +63,7 @@ console.log(channels.length + ' direct TV stations, ' + (checks.length - dashCou
 console.log(channels.filter(c => c.streams.length > 1).length + ' stations with mirrors.');
 
 async function download(url, mime) {
-  const headers = {'User-Agent': 'FaderTV/1.4 (Android TV)'};
+  const headers = {'User-Agent': 'FaderTV/1.5 (Android TV)'};
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(12000) });
   if (!response.ok || !allowed(new URL(response.url)) ||
       !mime.test(response.headers.get('content-type') ?? '')) {
