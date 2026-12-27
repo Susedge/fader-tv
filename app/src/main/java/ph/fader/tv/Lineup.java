@@ -57,6 +57,14 @@ final class Lineup {
         return false;
     }
 
+    /** Only an exact Fader Remote preset can change the selection. Never accept a stream URL. */
+    boolean selectRemoteChannel(String link) {
+        String prefix = "fadertv://open?channel=";
+        if (link == null || !link.startsWith(prefix)) return false;
+        String digits = link.substring(prefix.length());
+        return digits.matches("[0-9]{1,2}") && number(Integer.parseInt(digits));
+    }
+
     void move(int step) {
         if (!visible.isEmpty()) index = (index + step + visible.size()) % visible.size();
     }

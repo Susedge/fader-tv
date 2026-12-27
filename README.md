@@ -14,6 +14,8 @@ A small, remote-first Android TV app for a Philippine household. The same APK ru
 
 ## Watching TV
 
+Fader Remote can open or resume this app with `fadertv://open`. To go straight to a station, send `fadertv://open?channel=7` or `fadertv://open?channel=07` for GMA 7, for example. Only one or two digits matching a channel in this TV's guide are accepted. An unknown number or malformed link leaves the current station alone. A shortcut never supplies a stream address.
+
 Fader opens straight into full-screen TV. It starts with the last working direct station, then a saved direct favorite or CLTV36 when no previous station is available. The channel banner disappears after three seconds. Video keeps its original proportions; some broadcasts include their own black bars.
 
 ![Channel-change controls while tuning](docs/banner.png)

@@ -2,6 +2,7 @@ package ph.fader.tv;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
@@ -64,10 +65,29 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
         screen.addOnLayoutChangeListener((v,l,t,r,b,oldL,oldT,oldR,oldB) -> fitPicture());
         setContentView(root);
         screen.requestFocus();
+        // An activity recreation must not reapply an old shortcut after channel surfing.
+        if (saved == null) handleRemote(getIntent());
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
         }
         if (!BuildConfig.CATALOG_URL.isEmpty()) worker.execute(() -> Sources.update(prefs));
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        handleRemote(intent);
+    }
+
+    private void handleRemote(Intent intent) {
+        if (!Intent.ACTION_VIEW.equals(intent.getAction())
+                || !lineup.selectRemoteChannel(intent.getDataString())) return;
+        // A partially typed number or held OK must not override a remote preset.
+        cancelHold();
+        ui.removeCallbacks(enterNumber);
+        screen.numeric = "";
+        ui.removeCallbacks(endNotice);
+        endNotice.run();
+        watch(lineup.current());
     }
 
     @Override public void onWindowFocusChanged(boolean focus) {
@@ -292,6 +312,7 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
         boolean changed = dial.station() != choice;
         dial.tune(choice);
         closeGuide();
+        if (player == null) return; // A cold-start shortcut is played once by onStart.
         if (changed || screen.state != State.PLAYING) tune(0);
         else showInfo();
     }

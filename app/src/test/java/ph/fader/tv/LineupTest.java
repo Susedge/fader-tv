@@ -142,6 +142,39 @@ public class LineupTest {
         assertNotNull(dial.nextBroadcast(-1));
     }
 
+    @Test public void remotePresetUsesCatalogAndCanLeaveTheActiveGroup() {
+        LiveDial dial = new LiveDial(lineup, "nba", c -> false);
+        lineup.setGroup(List.of(Lineup.GROUPS).indexOf("Sports"));
+        assertTrue(lineup.selectRemoteChannel("fadertv://open?channel=7"));
+        assertEquals("gma", lineup.current().id);
+        assertEquals(0, lineup.group);
+        dial.tune(lineup.current());
+        assertTrue(lineup.selectRemoteChannel("fadertv://open?channel=07"));
+        assertSame(dial.station(), lineup.current());
+        assertTrue(lineup.selectRemoteChannel("fadertv://open?channel=41"));
+        assertEquals("nba", lineup.current().id);
+    }
+
+    @Test public void invalidOrLaunchOnlyLinksDoNotReplaceCurrentStationOrGuideSelection() throws Exception {
+        lineup = new Lineup(catalog(item("nba", 41, "Sports"), item("gma", 7, "Philippines"),
+                item("tfc", 17, "Philippines")), Collections.emptySet(), "nba");
+        LiveDial dial = new LiveDial(lineup, "nba", c -> false);
+        lineup.changeGroup(1);
+        lineup.number(17);
+        Channel selected = lineup.current();
+        for (String link : new String[]{null, "", "fadertv://open", "fadertv://open?channel=",
+                "fadertv://open?channel=00", "fadertv://open?channel=05", "fadertv://open?channel=007",
+                "fadertv://open?channel=-7", "fadertv://open?channel=+7", "fadertv://open?channel=７",
+                "fadertv://open?channel=%37", "fadertv://open?channel=7#x", "fadertv://open?channel=7&channel=41",
+                "fadertv://open?channel=7&url=https://example.org", "fadertv://open?channel=https://example.org",
+                "fadertv://open/other?channel=7", "fadertube://open?channel=7", "other://open?channel=7"}) {
+            assertFalse(link, lineup.selectRemoteChannel(link));
+            assertEquals(link, 1, lineup.group);
+            assertSame(link, selected, lineup.current());
+            assertEquals(link, "nba", dial.station().id);
+        }
+    }
+
     @Test public void numericTuneEscapesFilterOnlyWhenNeeded() {
         lineup.number(41);
         lineup.setGroup(List.of(Lineup.GROUPS).indexOf("Sports"));
