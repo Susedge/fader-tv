@@ -9,6 +9,7 @@ Broadcast schedules and regional availability vary. **41** is NBA TV, not a subs
 
 | # | Station | Programming |
 |---:|---|---|
+| 07 | GMA 7 | Kapuso news, entertainment, drama and variety shows |
 | 14 | INC TV | Faith and community programs from Iglesia Ni Cristo |
 | 15 | FilAmTV | Filipino community stories and entertainment from Las Vegas |
 | 16 | Hope Channel PH | Family, health and faith programs from the Philippines |

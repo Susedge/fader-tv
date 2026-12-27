@@ -11,12 +11,13 @@ The [local station marks](../app/src/main/assets/stations/) are small identifier
 
 ## Packaging
 
-Each mark was manually matched against the lineup and checked against a dark guide background. The selected files were converted offline using Sharp 0.34.5: rasterize vector sources where necessary, trim transparent margins, keep the aspect ratio within 128 × 76 pixels and encode as WebP without metadata. Alpha masks render the original silhouette in white for contrast. MUX badges were tightly cropped from the provider’s thumbnails. Rectangular brand tiles retain their own backgrounds. This catalog snapshot contains 76 files (90,760 bytes).
+Each mark was manually matched against the lineup and checked against a dark guide background. The selected files were converted offline using Sharp 0.34.5: rasterize vector sources where necessary, trim transparent margins, keep the aspect ratio within 128 × 76 pixels and encode as WebP without metadata. Alpha masks render the original silhouette in white for contrast. MUX badges were tightly cropped from the provider’s thumbnails. Rectangular brand tiles retain their own backgrounds. This catalog snapshot contains 77 files (92,322 bytes).
 
 ## Per-station credits
 
 | ID | Station | Artwork source | Preparation |
 | --- | --- | --- | --- |
+| `gma` | GMA 7 | [TV Logos](https://raw.githubusercontent.com/tv-logo/tv-logos/d32e347bb7c4c640dceec23957802ad9182f58a6/countries/philippines/gma-ph.png) | Scaled |
 | `inc-tv` | INC TV | [TV Logos](https://raw.githubusercontent.com/tv-logo/tv-logos/d32e347bb7c4c640dceec23957802ad9182f58a6/countries/philippines/inc-tv-ph.png) | White alpha mask |
 | `filamtv` | FilAmTV | [IPTV-org listing](https://i.imgur.com/nRiApdI.png) | Scaled |
 | `hope-ph` | Hope Channel PH | [IPTV-org listing](https://i.imgur.com/LB2vmMt.png) | White wordmark |

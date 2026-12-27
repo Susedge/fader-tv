@@ -27,6 +27,9 @@ public class LineupTest {
     }
 
     @Test public void bundledChannelsHaveNativeStreamsAndStableDialNumbers() {
+        assertTrue(lineup.number(7));
+        assertEquals("gma", lineup.current().id);
+        assertEquals("GMA 7", lineup.current().name);
         assertTrue(lineup.number(41));
         assertEquals("nba", lineup.current().id);
         assertEquals("NBA TV", lineup.current().name);
@@ -43,7 +46,7 @@ public class LineupTest {
 
     @Test public void pinoyAdditionsTuneByNumberInTheirGuideGroups() {
         lineup.setGroup(List.of(Lineup.GROUPS).indexOf("Philippines"));
-        for (int number : new int[]{23, 24, 26, 27, 28}) {
+        for (int number : new int[]{7, 23, 24, 26, 27, 28}) {
             assertTrue(lineup.number(number));
             assertEquals("Philippines", Lineup.GROUPS[lineup.group]);
             assertEquals(1, lineup.current().streams.size());

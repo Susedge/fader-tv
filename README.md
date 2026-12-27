@@ -28,7 +28,7 @@ Fader opens straight into full-screen TV. It starts with the last working direct
 | **Back** | Dismiss the guide and keep watching the same channel |
 | **Back twice** on the direct TV picture | Exit Fader |
 | **Hold OK** in the guide | Add or remove a favorite |
-| **Number keys** | Tune directly, e.g. **17** The Filipino Channel, **18** Cinema One Global, **36** CLTV36, **41** NBA TV, **80** Cartoon Network Asia |
+| **Number keys** | Tune directly, e.g. **07** GMA 7, **17** The Filipino Channel, **18** Cinema One Global, **36** CLTV36, **41** NBA TV, **80** Cartoon Network Asia |
 | **Page + / −** | Jump six rows at a time |
 | **Menu** | Open or close the channel guide |
 
@@ -42,13 +42,15 @@ The guide uses [locally packaged station artwork](docs/station-art.md) with a sm
 
 See the [numbered guide](docs/channels.md) and [source catalog](app/src/main/assets/channels.json). **41** tunes NBA TV with a second feed for automatic failover. This is scheduled programming, not on-demand access to every game. **35** is ABC US; **56** and **57** are the US and Australian ABC news channels.
 
-New Philippine broadcasts include **23** Abante News TV and **24** Bilyonaryo News. The Philippines group also has **26** MUX Juan, **27** INC Radio TV (video simulcast), and **28** MUX Sports.
+**07** is GMA 7 (Kapuso). Press **7** and wait a moment, or enter **07** to tune immediately. On remotes without number keys, press **OK**, select **Philippines** with Left/Right and choose **GMA 7**. Hold **OK** on the station to save it to Favorites.
+
+The Philippines group also has **23** Abante News TV, **24** Bilyonaryo News, **26** MUX Juan, **27** INC Radio TV (video simulcast), and **28** MUX Sports.
 
 In Sports, look for **40** Premier Sports PH, **48** Premier Sports 2 PH and **49** TAP Sports PH. MUX Juan and MUX Sports are community channels, not simulcasts of GMA or TV5. An opening ad can play before a station's regular programming.
 
-The 76-station lineup uses direct HLS and MPEG-DASH streams. Try **61** HBO Asia, **62** Cinemax Asia or **69** BBC News (Africa feed) for DASH. The player prefers Filipino, Tagalog and then English audio when a DASH station offers multiple languages. Availability and language tracks can change.
+The 77-station lineup uses direct HLS and MPEG-DASH streams. Try **61** HBO Asia, **62** Cinemax Asia or **69** BBC News (Africa feed) for DASH. The player prefers Filipino, Tagalog and then English audio when a DASH station offers multiple languages. Availability and language tracks can change.
 
-Only public, unprotected DASH feeds are supported. Format support does not provide a provider login or a playback license. The GMA and TV5 entries in the IPHTV playlist contain account and session fields, so those links are not bundled. There is no embedded web player, link launcher, or replay library. The Filipino Channel is a separate international station, not a simulcast of Kapamilya. The [older web-player release](https://github.com/Susedge/fader-tv/releases/tag/v1.2.0) remains available.
+GMA 7 uses a direct HLS feed listed in [quervo/my-playlists](https://github.com/quervo/my-playlists/blob/main/owniptvlist.m3u), not the account-bound entry in IPHTV. TV5 is not included: no working direct feed without a login, playback license or YouTube was verified. Fader has no embedded web player, link launcher, or replay library. The Filipino Channel is a separate international station, not a simulcast of Kapamilya. The [older web-player release](https://github.com/Susedge/fader-tv/releases/tag/v1.2.0) remains available.
 
 - Fader plays one station at a time. A check of the selected playlist reads up to 4 KiB and waits at most 750 ms. It never scans the whole lineup in the background. Mirrors are tried automatically. Recent failures appear with an exclamation mark; selecting one with **OK** retries it.
 - Direct streams connect to their respective providers and can carry ads, blackouts, language differences and regional schedules. The catalog includes third-party links from [IPTV-org](https://github.com/iptv-org/iptv); listings and availability do not establish broadcast rights. Fader does not host, record or redistribute video.

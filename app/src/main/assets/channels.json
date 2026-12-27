@@ -1,5 +1,15 @@
 [
   {
+    "id": "gma",
+    "number": 7,
+    "name": "GMA 7",
+    "group": "Philippines",
+    "description": "Kapuso news, entertainment, drama and variety shows",
+    "streams": [
+      "https://gsattv.akamaized.net/live/media0/gma7/Fairplay/gma7.m3u8"
+    ]
+  },
+  {
     "id": "inc-tv",
     "number": 14,
     "name": "INC TV",
