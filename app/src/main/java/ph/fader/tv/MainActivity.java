@@ -59,7 +59,7 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         surface = new SurfaceView(this);
-        screen = new TvScreen(this, dial, this::unavailable, surface, this::activate);
+        screen = new TvScreen(this, dial, this::unavailable, surface, this::activate, this::guideTouch);
         root.addView(surface, new FrameLayout.LayoutParams(1, 1));
         root.addView(screen, new FrameLayout.LayoutParams(-1, -1));
         screen.addOnLayoutChangeListener((v,l,t,r,b,oldL,oldT,oldR,oldB) -> fitPicture());
@@ -94,6 +94,7 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
         super.onWindowFocusChanged(focus);
         if (!focus) {
             cancelHold();
+            screen.stopScroll();
             return;
         }
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
@@ -239,6 +240,15 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
         ui.postDelayed(hideGuide, 20_000);
     }
 
+    private void guideTouch() {
+        if (centerDown) cancelHold();
+        if (!screen.numeric.isEmpty()) {
+            ui.removeCallbacks(enterNumber);
+            screen.numeric = "";
+        }
+        resetGuideTimer();
+    }
+
     private void showGuide() {
         if (!screen.guide) {
             dial.restore();
@@ -253,6 +263,7 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
 
     private void closeGuide() {
         ui.removeCallbacks(hideGuide);
+        screen.stopScroll();
         screen.guide = false;
         dial.restore();
         screen.describeSelection();
@@ -384,7 +395,10 @@ public final class MainActivity extends Activity implements LivePlayer.Listener 
         int key = event.getKeyCode();
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         if (down && key != KeyEvent.KEYCODE_BACK && exitArmed) endNotice.run();
-        if (down && screen.guide) resetGuideTimer();
+        if (down && screen.guide) {
+            screen.stopScroll();
+            resetGuideTimer();
+        }
         if (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER
                 || key == KeyEvent.KEYCODE_NUMPAD_ENTER) {
             if (down && event.getRepeatCount() == 0) {

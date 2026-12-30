@@ -6,7 +6,7 @@ A small, remote-first Android TV app for a Philippine household. The same APK ru
 
 ## Install on the Coocaa or Xiaomi
 
-1. Download the signed APK from the [latest GitHub release](https://github.com/Susedge/fader-tv/releases/latest) while signed in to an account with access to the private repository. Copy just that file to a USB drive, or transfer it to the TV over your home network. You can also use the local build in `dist/Fader-TV.apk`.
+1. Download the signed APK from the [latest GitHub release](https://github.com/Susedge/fader-tv/releases/latest). Copy just that file to a USB drive, or transfer it to the TV over your home network. You can also use the local build in `dist/Fader-TV.apk`.
 2. On the TV, open the APK from a trusted file manager. If prompted, allow **Install unknown apps** for that file manager, install Fader TV, then turn that permission back off. Menu labels vary by device.
 3. Open **Fader TV** under Apps. Move it to the front of the apps row so it is easy to find. The app plays TV streams directly. No browser or companion player is needed.
 
@@ -35,6 +35,8 @@ Fader opens straight into full-screen TV. It starts with the last working direct
 | **Menu** | Open or close the channel guide |
 
 The guide highlights the station you’re browsing. The equalizer marks the station playing behind it. Hold **OK** until the ring around the star fills to save or remove a favorite. With a pointer remote you can also click the station rows, group arrows, Watch, Favorite and Back controls directly. Clicking outside the guide dismisses it.
+
+**On a touchscreen**, tap the picture to open the guide. Drag up or down on the station list to scroll while the current channel keeps playing. Flick to move farther. Tap a moving list to stop it, then tap a station to watch. The arrows beside the group name switch groups.
 
 The floating glass guide closes after 20 seconds of inactivity. The picture stays full size behind it. A small, blurred sample of the app's own video surface colors the controls on supported TVs. Samples stay in memory, are never saved or uploaded, and stop updating when the controls disappear.
 

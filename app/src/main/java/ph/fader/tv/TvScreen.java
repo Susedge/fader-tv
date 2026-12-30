@@ -1,5 +1,7 @@
 package ph.fader.tv;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
@@ -13,6 +15,7 @@ import android.graphics.Typeface;
 import android.os.Build;
 import android.view.MotionEvent;
 import android.view.SurfaceView;
+import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.animation.DecelerateInterpolator;
@@ -36,6 +39,8 @@ final class TvScreen extends View {
     private final Lineup lineup;
     private final LiveDial.Health health;
     private final Actions actions;
+    private final Runnable guideTouch;
+    private final ViewConfiguration config;
     private final GlassBackdrop backdrop;
     private final TvGlyphs icons = new TvGlyphs();
     private final BayArt art = new BayArt();
@@ -63,6 +68,10 @@ final class TvScreen extends View {
     private final ValueAnimator reveal = ValueAnimator.ofFloat(0, 1);
     private final ValueAnimator feedback = ValueAnimator.ofFloat(1, 0);
     private final ValueAnimator hold = ValueAnimator.ofFloat(0, 1);
+    private final ValueAnimator glide = new ValueAnimator();
+    private VelocityTracker velocity;
+    private float downX, downY, lastY, scrollOffset = -1;
+    private boolean dragging;
     private float scale, xOffset, yOffset, entering = 1, pulse, holdProgress;
     private int pressed = NONE, hovered = NONE, feedbackTarget = NONE;
     private boolean holding;
@@ -70,12 +79,15 @@ final class TvScreen extends View {
     State state = State.LOADING;
     String numeric = "", notice = "";
 
-    TvScreen(Context context, LiveDial dial, LiveDial.Health health, SurfaceView video, Actions actions) {
+    TvScreen(Context context, LiveDial dial, LiveDial.Health health, SurfaceView video,
+             Actions actions, Runnable guideTouch) {
         super(context);
         this.dial = dial;
         this.lineup = dial.guide;
         this.health = health;
         this.actions = actions;
+        this.guideTouch = guideTouch;
+        config = ViewConfiguration.get(context);
         medium = font(540, "sans-serif-medium");
         strong = font(675, "sans-serif-medium");
         heavy = font(800, "sans-serif");
@@ -90,7 +102,18 @@ final class TvScreen extends View {
         hold.setDuration(ViewConfiguration.getLongPressTimeout());
         hold.setInterpolator(null);
         hold.addUpdateListener(a -> { holdProgress = (float) a.getAnimatedValue(); invalidate(); });
-        setFocusable(true);
+        glide.setInterpolator(new DecelerateInterpolator());
+        glide.addUpdateListener(a -> scrollList((float) a.getAnimatedValue()));
+        glide.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator animation) {
+                if (scrollOffset < 0) return; // Canceled by new input.
+                scrollOffset = -1;
+                describeSelection();
+                invalidate();
+            }
+        });
+        // Keep focus after touch so the first remote OK still reaches the activity.
+        setFocusableInTouchMode(true);
         setClickable(true);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
@@ -140,6 +163,7 @@ final class TvScreen extends View {
     }
 
     void clearGlass() {
+        stopScroll();
         backdrop.show(false);
         reveal.cancel();
         feedback.cancel();
@@ -170,6 +194,7 @@ final class TvScreen extends View {
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        stopScroll();
         scale = Math.min(w / 960f, h / 540f);
         xOffset = (w - 960 * scale) / 2;
         yOffset = (h - 540 * scale) / 2;
@@ -191,25 +216,94 @@ final class TvScreen extends View {
         return super.onHoverEvent(event);
     }
 
+    private float listOffset() {
+        return scrollOffset >= 0 ? scrollOffset : first(lineup.index, lineup.visible.size()) * PITCH;
+    }
+
+    private void scrollList(float offset) {
+        int count = lineup.visible.size();
+        scrollOffset = clampScroll(offset, count);
+        lineup.index = scrollIndex(scrollOffset, lineup.index, count);
+        invalidate();
+    }
+
+    private void releaseTracker() {
+        if (velocity != null) velocity.recycle();
+        velocity = null;
+        dragging = false;
+    }
+
+    void stopScroll() {
+        releaseTracker();
+        pressed = NONE;
+        scrollOffset = -1;
+        glide.cancel();
+        invalidate();
+    }
+
+    private void settleList() {
+        velocity.computeCurrentVelocity(1000, config.getScaledMaximumFlingVelocity());
+        float speed = -velocity.getYVelocity();
+        if (Math.abs(speed) < config.getScaledMinimumFlingVelocity()) speed = 0;
+        // Project a short decelerating fling, then land on a whole row.
+        float travel = Math.max(-15 * PITCH, Math.min(15 * PITCH, speed * .15f / scale));
+        float end = clampScroll(scrollOffset + travel, lineup.visible.size());
+        float snapped = Math.round(end / PITCH) * PITCH;
+        glide.setFloatValues(scrollOffset, snapped);
+        glide.setDuration(Math.abs(snapped - scrollOffset) > PITCH ? 300 : 120);
+        glide.start();
+    }
+
     @Override public boolean onTouchEvent(MotionEvent event) {
         if (scale <= 0) return false;
-        switch (event.getActionMasked()) {
+        float x = event.getX(), y = event.getY();
+        int action = event.getActionMasked();
+        switch (action) {
             case MotionEvent.ACTION_DOWN:
-                pressed = target(event);
-                invalidate();
+                boolean listTouch = guide && inList((x - xOffset) / scale, (y - yOffset) / scale);
+                boolean braking = listTouch && glide.isRunning();
+                stopScroll();
+                downX = x;
+                downY = lastY = y;
+                pressed = braking ? NONE : target(event);
+                if (guide) {
+                    guideTouch.run();
+                    if (listTouch && lineup.visible.size() > Lineup.PAGE_SIZE) {
+                        velocity = VelocityTracker.obtain();
+                        velocity.addMovement(event);
+                    }
+                }
                 return true;
             case MotionEvent.ACTION_MOVE:
-                if (pressed != target(event)) { pressed = NONE; invalidate(); }
-                return true;
             case MotionEvent.ACTION_UP:
-                if (pressed != NONE && pressed == target(event)) return performClick();
-                // A canceled press must not activate a different row.
-                pressed = NONE;
-                invalidate();
+                if (pressed == NONE && velocity == null) return true;
+                float dx = Math.abs(x - downX), dy = Math.abs(y - downY);
+                if (!dragging && Math.max(dx, dy) > config.getScaledTouchSlop()) {
+                    pressed = NONE;
+                    if (velocity != null && dy > dx) {
+                        dragging = true;
+                        hovered = NONE;
+                    } else releaseTracker();
+                    invalidate();
+                }
+                if (velocity != null) velocity.addMovement(event);
+                if (dragging) {
+                    guideTouch.run();
+                    scrollList(listOffset() + (lastY - y) / scale);
+                    lastY = y;
+                } else if (pressed != NONE && pressed != target(event)) {
+                    pressed = NONE;
+                    invalidate();
+                }
+                if (action == MotionEvent.ACTION_UP) {
+                    if (dragging) settleList();
+                    releaseTracker();
+                    if (pressed != NONE) return performClick();
+                }
                 return true;
+            case MotionEvent.ACTION_POINTER_DOWN:
             case MotionEvent.ACTION_CANCEL:
-                pressed = NONE;
-                invalidate();
+                stopScroll();
                 return true;
             default: return true;
         }
@@ -310,14 +404,18 @@ final class TvScreen extends View {
             text(c,favorites ? "Hold OK on a channel to save it." : "Use left or right to switch groups.",
                     226,333,16,MUTED,medium,true);
         } else {
-            int first = first(lineup.index,count);
-            for (int i=first; i<Math.min(count,first+Lineup.PAGE_SIZE); i++) {
-                drawRow(c,lineup.visible.get(i),rowY(i-first),i);
+            float offset = listOffset();
+            int first = (int) (offset / PITCH);
+            c.save();
+            if (scrollOffset >= 0) c.clipRect(LEFT, LIST_TOP, RIGHT, LIST_BOTTOM);
+            for (int i=first; i<count && rowY(i)-offset < LIST_BOTTOM; i++) {
+                drawRow(c,lineup.visible.get(i),rowY(i)-offset,i);
             }
+            c.restore();
             if (count > Lineup.PAGE_SIZE) {
                 float top = LIST_TOP+6, total = PITCH*Lineup.PAGE_SIZE-15;
                 float thumb = Math.max(22,total*Lineup.PAGE_SIZE/count);
-                float y = top+(total-thumb)*first/(count-Lineup.PAGE_SIZE);
+                float y = top+(total-thumb)*offset/(PITCH*(count-Lineup.PAGE_SIZE));
                 rect(c,415,top,417.5f,top+total,2,0x1affffff);
                 rect(c,415,y,417.5f,y+thumb,2,0x8edadfe7);
             }

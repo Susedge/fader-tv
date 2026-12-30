@@ -6,6 +6,24 @@ import static org.junit.Assert.*;
 import static ph.fader.tv.GuideLayout.*;
 
 public final class GuideLayoutTest {
+    @Test public void swipesClampAtBothEndsAndSnapToTheRowsUsedForTaps() {
+        for (int count : new int[]{0, 1, 5, 6, 7, 77}) {
+            int pages = Math.max(0, count - Lineup.PAGE_SIZE);
+            assertEquals(0, clampScroll(-320, count), 0);
+            assertEquals(pages * PITCH, clampScroll(5000, count), 0);
+            for (int index = 0; index < Math.max(count, 1); index++) {
+                assertEquals(index, scrollIndex(first(index, count) * PITCH, index, count));
+                for (int row = 0; row <= pages; row++) {
+                    int selected = scrollIndex((row + .4f) * PITCH, index, count);
+                    assertEquals(row, first(selected, count));
+                    assertEquals(count == 0 ? NONE : row, hit(200, LIST_TOP + 20, selected, count));
+                }
+            }
+        }
+        assertEquals(0, scrollIndex(-PITCH, 12, 77));
+        assertEquals(76, scrollIndex(100 * PITCH, 12, 77));
+    }
+
     @Test public void everyVisibleRowTargetsItsRealStationAtAnyScrollOffset() {
         for (int total : new int[]{1, 3, 6, 7, 15, 76, 99}) {
             for (int selected = 0; selected < total; selected++) {
